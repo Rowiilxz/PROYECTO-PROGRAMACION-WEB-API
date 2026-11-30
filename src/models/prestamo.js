@@ -9,6 +9,9 @@ const Prestamo = sequelize.define('prestamo', {
     type: DataTypes.ENUM('pendiente', 'activo', 'devuelto', 'rechazado'),
     defaultValue: 'pendiente',
   },
+    curso: { type: DataTypes.STRING, allowNull: true },
+  motivo: { type: DataTypes.TEXT, allowNull: true },
+  motivoRechazo: { type: DataTypes.TEXT, allowNull: true },
 })
 
 export default Prestamo
