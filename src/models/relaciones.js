@@ -14,4 +14,8 @@ Prestamo.belongsTo(Equipo, { foreignKey: 'equipoId' })
 Producto.hasMany(Equipo, { foreignKey: 'productoId', as: 'unidades' })
 Equipo.belongsTo(Producto, { foreignKey: 'productoId' })
 
+
+Producto.hasMany(Prestamo, { foreignKey: 'productoId' })
+Prestamo.belongsTo(Producto, { foreignKey: 'productoId' })
+
 export { Usuario, Equipo, Prestamo, Producto }
