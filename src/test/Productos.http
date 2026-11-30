@@ -1,0 +1,55 @@
+@baseUrl = http://localhost:3000
+@productoId = 1
+
+# El catálogo es público: estas pruebas no necesitan token.
+
+### 1. Listar (200) - primera página, 8 productos, más disponibles primero
+GET {{baseUrl}}/productos
+
+### 2. Paginación (200) - segunda página de 5 en 5
+GET {{baseUrl}}/productos?page=2&limit=5
+
+### 3. Buscar por texto (200) - nombre, marca, modelo o código
+GET {{baseUrl}}/productos?q=cisco
+
+### 4. Buscar sin resultados (200, data vacío)
+GET {{baseUrl}}/productos?q=zzzzzz
+
+### 5. Filtrar por una categoría (200)
+GET {{baseUrl}}/productos?categoria=redes
+
+### 6. Filtrar por varias categorías (200)
+GET {{baseUrl}}/productos?categoria=redes,medicion
+
+### 7. Solo con unidades libres (200) - no debe aparecer la Laptop Dell ni el Analizador
+GET {{baseUrl}}/productos?disponibilidad=libres
+
+### 8. Orden A-Z (200)
+GET {{baseUrl}}/productos?orden=az
+
+### 9. Orden Z-A (200)
+GET {{baseUrl}}/productos?orden=za
+
+### 10. Orden por categoría (200)
+GET {{baseUrl}}/productos?orden=categoria
+
+### 11. Combinado (200)
+GET {{baseUrl}}/productos?q=kit&categoria=robotica,fisica&disponibilidad=libres&orden=az&limit=4
+
+### 12. Ver un producto con sus unidades (200)
+GET {{baseUrl}}/productos/{{productoId}}
+
+### 13. Osciloscopio: 5 unidades, 3 libres (200)
+GET {{baseUrl}}/productos/4
+
+### 14. Producto que no existe (404)
+GET {{baseUrl}}/productos/9999
+
+### 15. Id que no es número (400)
+GET {{baseUrl}}/productos/abc
+
+### 16. Orden inválido (400)
+GET {{baseUrl}}/productos?orden=raro
+
+### 17. Disponibilidad inválida (400)
+GET {{baseUrl}}/productos?disponibilidad=algo

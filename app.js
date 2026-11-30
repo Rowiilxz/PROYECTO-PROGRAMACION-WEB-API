@@ -2,10 +2,10 @@ import express from 'express'
 import cors from 'cors'
 import { QueryTypes } from 'sequelize'
 import sequelize from './src/config/database.js'
-
 import authRouter from './src/routes/auth.routes.js'
 import equiposRouter from './src/routes/equipos.routes.js'
 import prestamosRouter from './src/routes/prestamos.routes.js'
+import productosRouter from './src/routes/productos.routes.js'
 import usuariosRouter from './src/routes/usuarios.routes.js'
 import { verificarToken } from './src/middlewares/auth.js'
 
@@ -32,6 +32,7 @@ app.get('/health', async (req, res) => {
 // Público: registro y login
 app.use('/auth', authRouter)
 
+app.use('/productos', productosRouter)
 // Protegido: hace falta sesión (y luego cada ruta filtra por rol)
 app.use('/equipos', verificarToken, equiposRouter)
 app.use('/prestamos', verificarToken, prestamosRouter)
