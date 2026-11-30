@@ -22,7 +22,6 @@ app.get('/health', async (req, res) => {
       "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'",
       { type: QueryTypes.SELECT }
     )
-    console.log(tablas[0])
     res.json({ db: 'conectada', tablas: tablas.map((t) => t[0]) })
   } catch (e) {
     res.status(500).json({ db: 'error', detalle: e.message })
