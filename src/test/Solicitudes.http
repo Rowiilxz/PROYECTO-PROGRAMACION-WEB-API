@@ -1,0 +1,207 @@
+@baseUrl = http://localhost:3000
+@tokenEstudiante = {{loginEstudiante.response.body.$.token}}
+@tokenEncargado = {{loginEncargado.response.body.$.token}}
+
+# Ejecuta las peticiones en orden. Las fechas se calculan solas ({{$datetime ...}}),
+# así que no caducan. Antes: npm run seed (hacen falta los productos y sus unidades).
+
+### 1. Login estudiante
+# @name loginEstudiante
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "correo": "estudiante@demo.com",
+  "password": "Demo1234"
+}
+
+### 2. Login encargado
+# @name loginEncargado
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "correo": "encargado@demo.com",
+  "password": "Demo1234"
+}
+
+### 3. Ver el Osciloscopio (200) - de aquí sale la unidad que se entrega al aprobar
+# @name producto4
+GET {{baseUrl}}/productos/4
+
+### 4. Solicitar por producto, 3 días (201, pendiente, sin unidad asignada)
+# @name crear
+POST {{baseUrl}}/prestamos
+Authorization: Bearer {{tokenEstudiante}}
+Content-Type: application/json
+
+{
+  "productoId": 4,
+  "fechaInicio": "{{$datetime "YYYY-MM-DD" 1 d}}",
+  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 4 d}}",
+  "curso": "IN324 Laboratorio de Circuitos Electrónicos",
+  "motivo": "Practica de laboratorio sobre filtros y señales"
+}
+
+### 5. Ver la solicitud creada (200) - trae producto, curso y motivo
+GET {{baseUrl}}/prestamos/{{crear.response.body.$.id}}
+Authorization: Bearer {{tokenEstudiante}}
+
+### 6. Duración mayor al máximo del producto (400) - el Osciloscopio permite 7 días
+POST {{baseUrl}}/prestamos
+Authorization: Bearer {{tokenEstudiante}}
+Content-Type: application/json
+
+{
+  "productoId": 4,
+  "fechaInicio": "{{$datetime "YYYY-MM-DD" 1 d}}",
+  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 12 d}}"
+}
+
+### 7. Fecha de inicio en el pasado (400)
+POST {{baseUrl}}/prestamos
+Authorization: Bearer {{tokenEstudiante}}
+Content-Type: application/json
+
+{
+  "productoId": 4,
+  "fechaInicio": "2020-01-01",
+  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 3 d}}"
+}
+
+### 8. Devolución antes del inicio (400)
+POST {{baseUrl}}/prestamos
+Authorization: Bearer {{tokenEstudiante}}
+Content-Type: application/json
+
+{
+  "productoId": 4,
+  "fechaInicio": "{{$datetime "YYYY-MM-DD" 5 d}}",
+  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 2 d}}"
+}
+
+### 9. Sin fecha de devolución (400)
+POST {{baseUrl}}/prestamos
+Authorization: Bearer {{tokenEstudiante}}
+Content-Type: application/json
+
+{
+  "productoId": 4,
+  "fechaInicio": "{{$datetime "YYYY-MM-DD" 1 d}}"
+}
+
+### 10. Producto sin unidades libres (409) - la Laptop Dell tiene 0 libres
+POST {{baseUrl}}/prestamos
+Authorization: Bearer {{tokenEstudiante}}
+Content-Type: application/json
+
+{
+  "productoId": 10,
+  "fechaInicio": "{{$datetime "YYYY-MM-DD" 1 d}}",
+  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 3 d}}"
+}
+
+### 11. Producto que no existe (404)
+POST {{baseUrl}}/prestamos
+Authorization: Bearer {{tokenEstudiante}}
+Content-Type: application/json
+
+{
+  "productoId": 9999,
+  "fechaInicio": "{{$datetime "YYYY-MM-DD" 1 d}}",
+  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 3 d}}"
+}
+
+### 12. El encargado intenta retirar una solicitud (403) - solo la retira quien la creó
+DELETE {{baseUrl}}/prestamos/{{crear.response.body.$.id}}/retirar
+Authorization: Bearer {{tokenEncargado}}
+
+### 13. Aprobar una solicitud por producto SIN indicar la unidad (400)
+PUT {{baseUrl}}/prestamos/{{crear.response.body.$.id}}/estado
+Authorization: Bearer {{tokenEncargado}}
+Content-Type: application/json
+
+{
+  "estado": "activo"
+}
+
+### 14. Aprobar con una unidad que no existe (400)
+PUT {{baseUrl}}/prestamos/{{crear.response.body.$.id}}/estado
+Authorization: Bearer {{tokenEncargado}}
+Content-Type: application/json
+
+{
+  "estado": "activo",
+  "equipoId": 9999
+}
+
+### 15. El estudiante retira su solicitud pendiente (200)
+DELETE {{baseUrl}}/prestamos/{{crear.response.body.$.id}}/retirar
+Authorization: Bearer {{tokenEstudiante}}
+
+### 16. Retirar la misma otra vez (404, ya no existe)
+DELETE {{baseUrl}}/prestamos/{{crear.response.body.$.id}}/retirar
+Authorization: Bearer {{tokenEstudiante}}
+
+### 17. Nueva solicitud para probar la aprobación (201)
+# @name crear2
+POST {{baseUrl}}/prestamos
+Authorization: Bearer {{tokenEstudiante}}
+Content-Type: application/json
+
+{
+  "productoId": 4,
+  "fechaInicio": "{{$datetime "YYYY-MM-DD" 1 d}}",
+  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 3 d}}",
+  "curso": "IN324 Laboratorio de Circuitos Electrónicos",
+  "motivo": "Practica de laboratorio sobre filtros y señales"
+}
+
+### 18. El encargado aprueba y asigna la unidad (200) - la unidad pasa a prestado
+PUT {{baseUrl}}/prestamos/{{crear2.response.body.$.id}}/estado
+Authorization: Bearer {{tokenEncargado}}
+Content-Type: application/json
+
+{
+  "estado": "activo",
+  "equipoId": {{producto4.response.body.$.unidades[0].id}}
+}
+
+### 19. Retirar una solicitud ya aprobada (409)
+DELETE {{baseUrl}}/prestamos/{{crear2.response.body.$.id}}/retirar
+Authorization: Bearer {{tokenEstudiante}}
+
+### 20. El encargado marca la devolución (200) - la unidad vuelve a disponible
+PUT {{baseUrl}}/prestamos/{{crear2.response.body.$.id}}/estado
+Authorization: Bearer {{tokenEncargado}}
+Content-Type: application/json
+
+{
+  "estado": "devuelto"
+}
+
+### 21. Nueva solicitud para probar el rechazo (201)
+# @name crear3
+POST {{baseUrl}}/prestamos
+Authorization: Bearer {{tokenEstudiante}}
+Content-Type: application/json
+
+{
+  "productoId": 4,
+  "fechaInicio": "{{$datetime "YYYY-MM-DD" 1 d}}",
+  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 3 d}}"
+}
+
+### 22. El encargado rechaza con motivo (200) - se guarda motivoRechazo
+PUT {{baseUrl}}/prestamos/{{crear3.response.body.$.id}}/estado
+Authorization: Bearer {{tokenEncargado}}
+Content-Type: application/json
+
+{
+  "estado": "rechazado",
+  "motivoRechazo": "No hay cupo en esas fechas"
+}
+
+### 23. Ver la solicitud rechazada (200) - trae motivoRechazo
+GET {{baseUrl}}/prestamos/{{crear3.response.body.$.id}}
+Authorization: Bearer {{tokenEstudiante}}
