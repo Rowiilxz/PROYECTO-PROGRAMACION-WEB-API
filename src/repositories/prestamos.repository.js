@@ -1,4 +1,4 @@
-import { Usuario, Equipo, Prestamo } from '../models/relaciones.js'
+import { Usuario, Equipo, Prestamo, Producto } from '../models/relaciones.js'
 import RepositoryBase from './RepositoryBase.js'
 
 const repository = new RepositoryBase(Prestamo)
@@ -6,6 +6,7 @@ const repository = new RepositoryBase(Prestamo)
 const incluir = [
   { model: Usuario, attributes: ['id', 'nombre', 'correo'] },
   { model: Equipo, attributes: ['id', 'nombre', 'codigo'] },
+  { model: Producto, attributes: ['id', 'nombre', 'codigo'] },
 ]
 
 repository.findAll = async () => {
