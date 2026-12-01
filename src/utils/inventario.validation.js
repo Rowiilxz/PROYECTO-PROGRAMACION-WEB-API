@@ -95,7 +95,7 @@ export function validarUnidad(datos, parcial = false, anidada = false) {
   for (const campo of ['nombre', 'categoria', 'descripcion']) {
     if (datos[campo] !== undefined) limpio[campo] = texto(datos[campo], campo, campo === 'nombre', campo === 'descripcion' ? 5000 : 255)
   }
-  if (datos.estado !== undefined && datos.estado !== 'disponible') throw new ErrorInventario(400, 'Usa el endpoint de estado para cambiar la unidad.')
+  if (datos.estado !== undefined && (parcial || datos.estado !== 'disponible')) throw new ErrorInventario(400, 'Usa el endpoint de estado para cambiar la unidad.')
   return limpio
 }
 

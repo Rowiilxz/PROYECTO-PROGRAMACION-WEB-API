@@ -31,7 +31,9 @@ export async function editarProducto(id, datos) {
   return sequelize.transaction(async (transaction) => {
     const producto = await productoVigente(id, transaction)
     await comprobarModelo({ marca: datos.marca ?? producto.marca, modelo: datos.modelo ?? producto.modelo }, id, transaction)
-    return producto.update(datos, { transaction })
+    await producto.update(datos, { transaction })
+    await Equipo.update({ nombre: producto.nombre, categoria: producto.categoria, descripcion: producto.descripcion }, { where: { productoId: id }, transaction })
+    return producto
   })
 }
 
