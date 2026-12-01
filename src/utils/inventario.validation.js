@@ -33,6 +33,10 @@ function texto(valor, campo, requerido = false, max = 255) {
 function imagen(valor, campo) {
   const ruta = texto(valor, campo, true, 2048)
   if (!/^https?:\/\//i.test(ruta) && !/^\/(?!\/)/.test(ruta)) throw new ErrorInventario(400, 'La imagen debe ser una URL HTTP o una ruta local.', { [campo]: 'No se admiten archivos ni imágenes base64.' })
+  if (/^https?:/i.test(ruta)) {
+    try { const url = new URL(ruta); if (!url.hostname) throw new Error() }
+    catch { throw new ErrorInventario(400, 'La URL de imagen no es válida.', { [campo]: 'Revisa la dirección de la imagen.' }) }
+  }
   return ruta
 }
 
@@ -95,6 +99,7 @@ export function validarUnidad(datos, parcial = false, anidada = false) {
   for (const campo of ['nombre', 'categoria', 'descripcion']) {
     if (datos[campo] !== undefined) limpio[campo] = texto(datos[campo], campo, campo === 'nombre', campo === 'descripcion' ? 5000 : 255)
   }
+  if (limpio.categoria && !CATEGORIAS.includes(limpio.categoria)) throw new ErrorInventario(400, 'Categoría de unidad inválida.')
   if (datos.estado !== undefined && (parcial || datos.estado !== 'disponible')) throw new ErrorInventario(400, 'Usa el endpoint de estado para cambiar la unidad.')
   return limpio
 }

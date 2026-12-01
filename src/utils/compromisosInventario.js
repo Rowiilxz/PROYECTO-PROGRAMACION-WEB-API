@@ -11,6 +11,8 @@ export const TRANSICIONES = {
 // Los préstamos asignados a la unidad se comprueban antes, en el repositorio.
 export function comprobarCapacidad(unidades, prestamos, excluida) {
   const pendientes = prestamos.filter((p) => p.estado === 'pendiente')
+  if (prestamos.some((p) => p.estado === 'activo' && !p.equipoId)) throw new ErrorInventario(409, 'Hay un préstamo activo sin unidad asignada; revísalo antes de retirar capacidad.')
+  if (pendientes.some((p) => !p.fechaInicio || !p.fechaDevolucion || new Date(p.fechaInicio) > new Date(p.fechaDevolucion))) throw new ErrorInventario(409, 'Hay solicitudes con fechas incompletas; revísalas antes de retirar la unidad.')
   const fechas = pendientes.flatMap((p) => [new Date(p.fechaInicio).getTime(), new Date(p.fechaDevolucion).getTime()])
   if (fechas.some((fecha) => !Number.isFinite(fecha))) throw new ErrorInventario(409, 'Hay solicitudes con fechas incompletas; revísalas antes de retirar la unidad.')
   for (const fecha of fechas) {

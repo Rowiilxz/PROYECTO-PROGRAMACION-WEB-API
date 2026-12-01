@@ -15,6 +15,7 @@ export async function migrarInventario() {
       ADD COLUMN IF NOT EXISTS "requiereAutorizacion" BOOLEAN NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS "admiteRenovacion" BOOLEAN NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS penalizacion NUMERIC(10,2) NOT NULL DEFAULT 15`, { transaction })
+    await sequelize.query(`ALTER TABLE productos ALTER COLUMN imagen TYPE TEXT`, { transaction })
     await sequelize.query(`ALTER TABLE equipos
       ADD COLUMN IF NOT EXISTS ubicacion VARCHAR(255),
       ADD COLUMN IF NOT EXISTS observaciones TEXT,

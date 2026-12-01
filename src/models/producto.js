@@ -11,7 +11,7 @@ const Producto = sequelize.define('producto', {
   modelo: { type: DataTypes.STRING },
   categoria: { type: DataTypes.STRING }, // robotica, medicion...
   descripcion: { type: DataTypes.TEXT },
-  imagen: { type: DataTypes.STRING }, // ruta de la foto
+  imagen: { type: DataTypes.TEXT }, // ruta de la foto
   fotos: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
   accesorios: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
   eliminado: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },

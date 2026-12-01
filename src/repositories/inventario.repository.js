@@ -12,6 +12,7 @@ export async function productoVigente(id, transaction) {
 }
 
 async function comprobarModelo(datos, ignorarId, transaction) {
+  if (!datos.marca?.trim() || !datos.modelo?.trim()) return
   const where = { eliminado: false, [Op.and]: [
     sequelize.where(sequelize.fn('lower', sequelize.fn('btrim', sequelize.col('marca'))), datos.marca.trim().toLowerCase()),
     sequelize.where(sequelize.fn('lower', sequelize.fn('btrim', sequelize.col('modelo'))), datos.modelo.trim().toLowerCase())

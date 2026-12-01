@@ -50,6 +50,8 @@ test('protege capacidad con solicitudes simultáneas, pero permite rangos disjun
   const uno = { estado: 'pendiente', fechaInicio: '2030-01-01', fechaDevolucion: '2030-01-03', equipoId: null }
   assert.throws(() => comprobarCapacidad(unidades, [uno, { ...uno }], 1), (e) => e.status === 409)
   assert.doesNotThrow(() => comprobarCapacidad(unidades, [uno, { ...uno, fechaInicio: '2030-01-04', fechaDevolucion: '2030-01-05' }], 1))
+  assert.throws(() => comprobarCapacidad(unidades, [{ ...uno, fechaDevolucion: null }], 1), (e) => e.status === 409)
+  assert.throws(() => comprobarCapacidad(unidades, [{ ...uno, estado: 'activo' }], 1), (e) => e.status === 409)
 })
 test('los errores de base de datos no exponen consultas ni credenciales', () => {
   const res = { status(code) { this.code = code; return this }, json(body) { this.body = body; return this } }

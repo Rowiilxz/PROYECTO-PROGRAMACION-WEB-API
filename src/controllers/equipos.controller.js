@@ -6,12 +6,13 @@ const findAll = async (req, res) => {
   try {
     if (req.query.estado && !ESTADOS.includes(req.query.estado)) throw new ErrorInventario(400, 'Estado inválido.')
     if (req.query.categoria && !CATEGORIAS.includes(req.query.categoria)) throw new ErrorInventario(400, 'Categoría inválida.')
+    const productoId = req.query.productoId === undefined ? undefined : validarId(req.query.productoId)
     const unidades = await repository.findAll()
     if (!unidades) throw new ErrorInventario(500, 'No se pudo leer el inventario.')
     const q = String(req.query.q || '').trim().toLowerCase()
     return res.json(unidades.filter((u) => (!req.query.estado || u.estado === req.query.estado) &&
       (!req.query.categoria || u.categoria === req.query.categoria) &&
-      (!req.query.productoId || u.productoId === validarId(req.query.productoId)) &&
+      (productoId === undefined || u.productoId === productoId) &&
       (!q || `${u.codigo} ${u.nombre}`.toLowerCase().includes(q))))
   } catch (error) { return responderErrorInventario(res, error) }
 }

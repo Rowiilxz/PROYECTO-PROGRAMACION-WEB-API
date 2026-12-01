@@ -205,4 +205,23 @@ if (!url) {
     assert.equal((await request('GET', '/productos/inventario?categoria=incorrecta')).status, 400)
     assert.equal((await request('GET', `/equipos?productoId=${p.producto.id}&estado=disponible`)).datos.length, 2)
   })
+  test('rechaza JSON malformado y filtros inválidos sin filtrar errores SQL', async () => {
+    const respuesta = await fetch(base + '/productos', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokens.encargado}` }, body: '{' })
+    assert.equal(respuesta.status, 400)
+    assert.equal((await respuesta.json()).success, false)
+    assert.equal((await request('GET', '/equipos?productoId=abc')).status, 400)
+    const ataque = await request('GET', '/productos/inventario?q=' + encodeURIComponent("'; DROP TABLE productos; --"))
+    assert.equal(ataque.status, 200)
+    assert.ok(await Producto.count())
+  })
+
+  test('URLs largas y registros antiguos sin marca o modelo se pueden editar', async () => {
+    const p = await crear(0, { imagen: 'https://ejemplo.test/' + 'a'.repeat(500) + '.jpg', fotos: [] })
+    const cambio = await request('PUT', `/productos/${p.producto.id}`, { imagen: 'https://ejemplo.test/' + 'b'.repeat(500) + '.jpg' })
+    assert.equal(cambio.status, 200)
+    assert.ok(cambio.datos.imagen.length > 255)
+    const viejo = await Producto.create({ codigo: `${prefijo}-SIN-MARCA`, nombre: 'Registro antiguo' })
+    assert.equal((await request('PUT', `/productos/${viejo.id}`, { descripcion: 'Actualizada' })).status, 200)
+  })
+
 }
