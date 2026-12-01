@@ -12,6 +12,12 @@ const Producto = sequelize.define('producto', {
   categoria: { type: DataTypes.STRING }, // robotica, medicion...
   descripcion: { type: DataTypes.TEXT },
   imagen: { type: DataTypes.STRING }, // ruta de la foto
+  fotos: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
+  accesorios: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
+  eliminado: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  requiereAutorizacion: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  admiteRenovacion: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  penalizacion: { type: DataTypes.DECIMAL(10, 2), allowNull: false, defaultValue: 15 },
   duracionMax: { type: DataTypes.INTEGER, allowNull: true }, // días; null = sin límite
 })
 
