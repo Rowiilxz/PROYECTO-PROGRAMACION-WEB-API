@@ -7,8 +7,13 @@ const Equipo = sequelize.define('equipo', {
   codigo: { type: DataTypes.STRING, allowNull: false, unique: true },
   categoria: { type: DataTypes.STRING },
   descripcion: { type: DataTypes.TEXT },
+  ubicacion: { type: DataTypes.STRING },
+  observaciones: { type: DataTypes.TEXT },
+  motivoEstado: { type: DataTypes.TEXT },
+  historialEstados: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
   estado: {
-    type: DataTypes.ENUM('disponible', 'prestado', 'mantenimiento'),
+    allowNull: false,
+    type: DataTypes.ENUM('disponible', 'prestado', 'mantenimiento', 'de_baja'),
     defaultValue: 'disponible',
   },
 })
