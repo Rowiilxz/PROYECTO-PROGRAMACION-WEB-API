@@ -24,7 +24,7 @@ Content-Type: application/json
   "password": "Demo1234"
 }
 
-### 3. Crear equipo (200)
+### 3. Crear equipo (201)
 POST {{baseUrl}}/equipos
 Authorization: Bearer {{tokenEncargado}}
 Content-Type: application/json
@@ -32,11 +32,12 @@ Content-Type: application/json
 {
   "nombre": "Laptop Dell",
   "codigo": "LAP-001",
-  "categoria": "Laptops",
+  "ubicacion": "Almacén H-102",
+  "categoria": "computo",
   "descripcion": "Laptop Dell Latitude 14 pulgadas"
 }
 
-### 4. Crear otro equipo (200)
+### 4. Crear otro equipo (201)
 POST {{baseUrl}}/equipos
 Authorization: Bearer {{tokenEncargado}}
 Content-Type: application/json
@@ -44,7 +45,8 @@ Content-Type: application/json
 {
   "nombre": "Proyector Epson",
   "codigo": "PRO-001",
-  "categoria": "Proyectores"
+  "ubicacion": "Almacén H-102",
+  "categoria": "audiovisual"
 }
 
 ### 5. Listar equipos (200)
@@ -56,26 +58,29 @@ GET {{baseUrl}}/equipos/{{equipoId}}
 Authorization: Bearer {{tokenEncargado}}
 
 ### 7. Editar equipo (200)
-PUT {{baseUrl}}/equipos/{{equipoId}}
+PUT {{baseUrl}}/equipos/{{equipoId}}/estado
 Authorization: Bearer {{tokenEncargado}}
 Content-Type: application/json
 
 {
-  "estado": "mantenimiento"
+  "estado": "mantenimiento", "motivo": "Calibración"
 }
 
 ### 8. Devolver el equipo a disponible (200)
-PUT {{baseUrl}}/equipos/{{equipoId}}
+PUT {{baseUrl}}/equipos/{{equipoId}}/estado
 Authorization: Bearer {{tokenEncargado}}
 Content-Type: application/json
 
 {
-  "estado": "disponible"
+  "estado": "disponible", "motivo": "Calibración completada"
 }
 
-### 9. Eliminar equipo (200) - cuidado, borra el equipo de @equipoId
+### 9. Baja definitiva (200), conserva el historial
 DELETE {{baseUrl}}/equipos/{{equipoId}}
 Authorization: Bearer {{tokenEncargado}}
+Content-Type: application/json
+
+{"motivo": "Fin de vida útil"}
 
 ### 10. Profesor lista equipos (200)
 GET {{baseUrl}}/equipos
@@ -92,12 +97,12 @@ Content-Type: application/json
 }
 
 ### 12. Profesor intenta editar (403)
-PUT {{baseUrl}}/equipos/{{equipoId}}
+PUT {{baseUrl}}/equipos/{{equipoId}}/estado
 Authorization: Bearer {{tokenProfesor}}
 Content-Type: application/json
 
 {
-  "estado": "mantenimiento"
+  "estado": "mantenimiento", "motivo": "Calibración"
 }
 
 ### 13. Profesor intenta eliminar (403)
@@ -111,12 +116,13 @@ GET {{baseUrl}}/equipos
 GET {{baseUrl}}/equipos/9999
 Authorization: Bearer {{tokenEncargado}}
 
-### 16. Código repetido (400)
+### 16. Código repetido (409)
 POST {{baseUrl}}/equipos
 Authorization: Bearer {{tokenEncargado}}
 Content-Type: application/json
 
 {
   "nombre": "Laptop repetida",
+  "ubicacion": "Almacén H-102",
   "codigo": "PRO-001"
 }
