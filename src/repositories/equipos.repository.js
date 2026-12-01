@@ -1,3 +1,5 @@
+import { Op } from 'sequelize'
+import { TRANSICIONES, comprobarCapacidad } from '../utils/compromisosInventario.js'
 import sequelize from '../config/database.js'
 import { Equipo, Prestamo } from '../models/relaciones.js'
 import RepositoryBase from './RepositoryBase.js'
@@ -30,6 +32,23 @@ repository.editar = async (id, datos) => sequelize.transaction(async (transactio
   const cambios = { ...datos }
   delete cambios.productoId
   return unidad.update(cambios, { transaction })
+})
+
+repository.cambiarEstado = async (id, { estado, motivo }) => sequelize.transaction(async (transaction) => {
+  const referencia = await Equipo.findByPk(id, { transaction })
+  if (!referencia) throw new ErrorInventario(404, 'La unidad no existe.')
+  if (referencia.productoId) await productoVigente(referencia.productoId, transaction)
+  const unidades = await Equipo.findAll({ where: referencia.productoId ? { productoId: referencia.productoId } : { id }, transaction, lock: transaction.LOCK.UPDATE, order: [['id', 'ASC']] })
+  const unidad = unidades.find((u) => u.id === id)
+  if (!TRANSICIONES[unidad.estado]?.includes(estado)) throw new ErrorInventario(409, 'La transición no está permitida. Una unidad prestada debe devolverse y una baja es definitiva.')
+  const prestamos = await Prestamo.findAll({ where: { estado: { [Op.in]: ['pendiente', 'activo'] },
+    [Op.or]: [ ...(unidad.productoId ? [{ productoId: unidad.productoId }] : []), { equipoId: { [Op.in]: unidades.map((u) => u.id) } } ] }, transaction })
+  if (prestamos.some((p) => p.equipoId === id)) throw new ErrorInventario(409, 'La unidad tiene un préstamo o solicitud asignados.')
+  if (estado !== 'disponible') comprobarCapacidad(unidades, prestamos, id)
+  const anterior = unidad.estado
+  await unidad.update({ estado, motivoEstado: motivo,
+    historialEstados: [...(unidad.historialEstados || []), { anterior, estado, motivo, fecha: new Date().toISOString() }] }, { transaction })
+  return unidad
 })
 
 export default repository
