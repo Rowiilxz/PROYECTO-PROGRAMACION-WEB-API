@@ -52,3 +52,20 @@ export async function eliminarProducto(id) {
     return { eliminado: true, id }
   })
 }
+
+export function condicionesDe(producto) {
+  return { duracionMax: producto.duracionMax, requiereAutorizacion: producto.requiereAutorizacion,
+    admiteRenovacion: producto.admiteRenovacion, penalizacion: Number(producto.penalizacion) }
+}
+
+export async function leerCondiciones(id) {
+  return condicionesDe(await productoVigente(id))
+}
+
+export async function guardarCondiciones(id, datos) {
+  return sequelize.transaction(async (transaction) => {
+    const producto = await productoVigente(id, transaction)
+    await producto.update(datos, { transaction })
+    return condicionesDe(producto)
+  })
+}
