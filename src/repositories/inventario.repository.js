@@ -26,3 +26,11 @@ export async function crearProducto(datos) {
     return Producto.create({ ...datos, codigo: datos.codigo || `INV-${randomUUID().slice(0, 8).toUpperCase()}` }, { transaction })
   })
 }
+
+export async function editarProducto(id, datos) {
+  return sequelize.transaction(async (transaction) => {
+    const producto = await productoVigente(id, transaction)
+    await comprobarModelo({ marca: datos.marca ?? producto.marca, modelo: datos.modelo ?? producto.modelo }, id, transaction)
+    return producto.update(datos, { transaction })
+  })
+}
