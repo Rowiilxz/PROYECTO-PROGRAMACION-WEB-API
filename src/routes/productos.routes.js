@@ -1,5 +1,6 @@
 import express from 'express'
 import controller from '../controllers/productos.controller.js'
+import unidadesController from '../controllers/equipos.controller.js'
 import { verificarToken, permitirRoles } from '../middlewares/auth.js'
 
 const router = express.Router()
@@ -10,6 +11,7 @@ router.get('/inventario', verificarToken, permitirRoles('encargado'), controller
 router.get('/:id/condiciones', controller.condiciones)
 router.get('/:id', controller.findOne)
 
+router.post('/:id/unidades', verificarToken, permitirRoles('encargado'), unidadesController.create)
 router.post('/', verificarToken, permitirRoles('encargado'), controller.create)
 router.put('/:id', verificarToken, permitirRoles('encargado'), controller.update)
 router.delete('/:id', verificarToken, permitirRoles('encargado'), controller.remove)

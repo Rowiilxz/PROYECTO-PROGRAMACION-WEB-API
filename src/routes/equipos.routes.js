@@ -10,6 +10,7 @@ router.get('/:id', controller.findOne)
 
 // Solo el encargado los administra
 router.post('/', permitirRoles('encargado'), controller.create)
+router.put('/:id/estado', permitirRoles('encargado'), controller.cambiarEstado)
 router.put('/:id', permitirRoles('encargado'), controller.update)
 router.delete('/:id', permitirRoles('encargado'), controller.remove)
 
