@@ -1,0 +1,28 @@
+import { randomUUID } from 'node:crypto'
+import { Op } from 'sequelize'
+import sequelize from '../config/database.js'
+import { Producto, Equipo, Prestamo } from '../models/relaciones.js'
+import { ErrorInventario } from '../utils/inventario.validation.js'
+
+export async function productoVigente(id, transaction) {
+  const producto = await Producto.findOne({ where: { id, eliminado: false }, transaction,
+    ...(transaction ? { lock: transaction.LOCK.UPDATE } : {}) })
+  if (!producto) throw new ErrorInventario(404, 'El producto no existe.')
+  return producto
+}
+
+async function comprobarModelo(datos, ignorarId, transaction) {
+  const where = { eliminado: false, [Op.and]: [
+    sequelize.where(sequelize.fn('lower', sequelize.fn('btrim', sequelize.col('marca'))), datos.marca.trim().toLowerCase()),
+    sequelize.where(sequelize.fn('lower', sequelize.fn('btrim', sequelize.col('modelo'))), datos.modelo.trim().toLowerCase())
+  ] }
+  if (ignorarId) where.id = { [Op.ne]: ignorarId }
+  if (await Producto.findOne({ where, transaction })) throw new ErrorInventario(409, 'Ya existe un producto con esa marca y modelo.')
+}
+
+export async function crearProducto(datos) {
+  return sequelize.transaction(async (transaction) => {
+    await comprobarModelo(datos, null, transaction)
+    return Producto.create({ ...datos, codigo: datos.codigo || `INV-${randomUUID().slice(0, 8).toUpperCase()}` }, { transaction })
+  })
+}
