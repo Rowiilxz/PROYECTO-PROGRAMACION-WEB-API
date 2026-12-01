@@ -2,6 +2,7 @@ import app from './app.js'
 import sequelize from './src/config/database.js'
 import './src/models/relaciones.js'
 
+// prueba
 async function main() {
   try {
     await sequelize.sync({ alter: true })
