@@ -1,3 +1,5 @@
+import { listarBandeja, listarVigentes } from '../repositories/bandeja.repository.js'
+import { validarFiltrosPrestamo, ErrorPrestamo } from '../utils/prestamos.validation.js'
 import * as repository from '../repositories/aprobaciones.repository.js'
 import { validarId, validarAprobacion, validarRechazo, validarEntrega, validarReprogramacion } from '../utils/prestamos.validation.js'
 import { responderErrorPrestamo } from '../utils/prestamos.response.js'
@@ -16,5 +18,28 @@ export const entregar = async (req, res) => {
 }
 export const reprogramar = async (req, res) => {
   try { return res.json(await repository.reprogramarSolicitud(validarId(req.params.id), validarReprogramacion(req.body), req.usuario.id)) }
+  catch (error) { return responderErrorPrestamo(res, error) }
+}
+
+export const bandeja = async (req, res) => {
+  try {
+    const filtros = validarFiltrosPrestamo(req.query)
+    if (filtros.vencimiento) throw new ErrorPrestamo(400, 'El filtro de vencimiento pertenece a préstamos vigentes.')
+    return res.json(await listarBandeja(filtros, req.usuario.id))
+  } catch (error) { return responderErrorPrestamo(res, error) }
+}
+export const vigentes = async (req, res) => {
+  try {
+    const filtros = validarFiltrosPrestamo(req.query)
+    if (!['todos','activo'].includes(filtros.estado)) throw new ErrorPrestamo(400, 'Préstamos vigentes solo admite estado activo.')
+    return res.json(await listarVigentes(filtros, req.usuario.id))
+  } catch (error) { return responderErrorPrestamo(res, error) }
+}
+export const constancia = async (req, res) => {
+  try { return res.json(await repository.consultarConstancia(validarId(req.params.id), req.usuario.id)) }
+  catch (error) { return responderErrorPrestamo(res, error) }
+}
+export const unidades = async (req, res) => {
+  try { return res.json(await repository.consultarUnidades(validarId(req.params.id), req.usuario.id)) }
   catch (error) { return responderErrorPrestamo(res, error) }
 }
