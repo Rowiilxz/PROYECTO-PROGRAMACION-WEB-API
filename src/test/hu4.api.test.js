@@ -26,4 +26,7 @@ if (!process.env.HU4_TEST_DATABASE_URL) {
   const { casosDisponibilidad } = await import('./helpers/hu4.disponibilidad.js')
   casosDisponibilidad(ctx)
 
+  const { casosEntrega } = await import('./helpers/hu4.entrega.js')
+  casosEntrega(ctx)
+
 }
