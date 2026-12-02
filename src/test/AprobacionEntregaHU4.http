@@ -1,0 +1,90 @@
+@baseUrl = http://localhost:3000
+# Usa tokens propios y un producto del entorno de pruebas.
+@tokenEstudiante = PEGAR_TOKEN_ESTUDIANTE
+@tokenEncargado = PEGAR_TOKEN_ENCARGADO
+@productoId = 1
+@equipoId = REEMPLAZAR_ID_UNIDAD
+# Sustituye estas fechas por hoy y una devolución posterior dentro del límite.
+@fechaInicio = AAAA-MM-DD
+@fechaDevolucion = AAAA-MM-DD
+@fechaEntrega = AAAA-MM-DDTHH:mm:ss-05:00
+@prestamoId = {{solicitudHu4.response.body.$.id}}
+
+### Solicitar por producto (201). El usuario sale del JWT.
+# @name solicitudHu4
+POST {{baseUrl}}/prestamos
+Authorization: Bearer {{tokenEstudiante}}
+Content-Type: application/json
+
+{"productoId": {{productoId}}, "fechaInicio": "{{fechaInicio}}", "fechaDevolucion": "{{fechaDevolucion}}", "curso": "Circuitos", "motivo": "Práctica de laboratorio"}
+
+### Bandeja con filtros y contadores (200)
+GET {{baseUrl}}/prestamos/bandeja?estado=pendiente&productoId={{productoId}}&page=1&limit=10
+Authorization: Bearer {{tokenEncargado}}
+
+### Consultar unidades y elegir equipoId del resultado (200)
+GET {{baseUrl}}/prestamos/{{prestamoId}}/unidades-disponibles
+Authorization: Bearer {{tokenEncargado}}
+
+### Aprobar sin entregar (200, estado aprobado)
+PUT {{baseUrl}}/prestamos/{{prestamoId}}/aprobar
+Authorization: Bearer {{tokenEncargado}}
+Content-Type: application/json
+
+{"equipoId": {{equipoId}}, "motivoAprobacion": "Práctica verificada y unidad asignada", "autorizacionVerificada": true}
+
+### Registrar entrega (200). Cambiar la lista para que coincida con el producto real.
+PUT {{baseUrl}}/prestamos/{{prestamoId}}/entrega
+Authorization: Bearer {{tokenEncargado}}
+Content-Type: application/json
+
+{
+  "fechaEntrega": "{{fechaEntrega}}",
+  "accesoriosEntregados": [{"nombre": "Cable", "entregado": true}, {"nombre": "Sonda", "entregado": false}],
+  "observacionesEntrega": "Unidad revisada, sin daños en la carcasa"
+}
+
+### Constancia desde la cuenta propietaria (200)
+GET {{baseUrl}}/prestamos/{{prestamoId}}/constancia
+Authorization: Bearer {{tokenEstudiante}}
+
+### Constancia desde el encargado (200)
+GET {{baseUrl}}/prestamos/{{prestamoId}}/constancia
+Authorization: Bearer {{tokenEncargado}}
+
+### Préstamos vigentes por código (200)
+GET {{baseUrl}}/prestamos/vigentes?q=INV&page=1&limit=10
+Authorization: Bearer {{tokenEncargado}}
+
+### Vencimientos del día (200)
+GET {{baseUrl}}/prestamos/vigentes?vencimiento=hoy
+Authorization: Bearer {{tokenEncargado}}
+
+### Devolución básica previa, conserva fecha pactada y constancia (200)
+PUT {{baseUrl}}/prestamos/{{prestamoId}}/estado
+Authorization: Bearer {{tokenEncargado}}
+Content-Type: application/json
+
+{"estado": "devuelto"}
+
+### La constancia sigue disponible después de devolver (200)
+GET {{baseUrl}}/prestamos/{{prestamoId}}/constancia
+Authorization: Bearer {{tokenEstudiante}}
+
+### Ejemplo alternativo: requiere OTRA solicitud pendiente; motivo visible al estudiante.
+PUT {{baseUrl}}/prestamos/{{prestamoId}}/rechazar
+Authorization: Bearer {{tokenEncargado}}
+Content-Type: application/json
+
+{"motivoRechazo": "Otro", "detalle": "La solicitud no explica la práctica a realizar"}
+
+### Ejemplo alternativo: reprogramar OTRA solicitud todavía pendiente (200)
+PUT {{baseUrl}}/prestamos/{{prestamoId}}/reprogramar
+Authorization: Bearer {{tokenEncargado}}
+Content-Type: application/json
+
+{"fechaInicio": "{{fechaInicio}}", "fechaDevolucion": "{{fechaDevolucion}}"}
+
+### No se puede borrar un préstamo entregado/devuelto (409)
+DELETE {{baseUrl}}/prestamos/{{prestamoId}}
+Authorization: Bearer {{tokenEncargado}}
