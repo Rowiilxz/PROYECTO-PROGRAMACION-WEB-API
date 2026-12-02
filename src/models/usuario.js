@@ -10,6 +10,8 @@ const Usuario = sequelize.define('usuario', {
     type: DataTypes.ENUM('estudiante', 'profesor', 'encargado'),
     allowNull: false,
   },
+  // Saldo que HU5 podrá actualizar al registrar penalidades o su regularización.
+  deudaPendiente: { type: DataTypes.DECIMAL(10, 2), allowNull: false, defaultValue: 0 },
   estado: {
     type: DataTypes.ENUM('pendiente', 'activo'),
     defaultValue: 'activo',
