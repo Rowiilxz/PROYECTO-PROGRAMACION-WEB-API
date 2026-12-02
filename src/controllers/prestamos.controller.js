@@ -1,3 +1,5 @@
+import * as hu4 from './aprobaciones.controller.js'
+import { objetoPrestamo, ErrorPrestamo } from '../utils/prestamos.validation.js'
 import { retirarPendiente } from '../repositories/aprobaciones.repository.js'
 import { validarId } from '../utils/prestamos.validation.js'
 import { responderErrorPrestamo } from '../utils/prestamos.response.js'
@@ -21,13 +23,12 @@ const findAll = async (req, res) => {
 }
 
 const findOne = async (req, res) => {
-  const prestamo = await repository.findOne(req.params.id)
-  if (!prestamo) return res.status(404).json({ success: false, message: 'No se encontró.' })
-
-  if (req.usuario.rol !== 'encargado' && prestamo.usuarioId !== req.usuario.id) {
-    return res.status(403).json({ success: false, message: 'No tienes permiso para ver este préstamo.' })
-  }
-  return res.json(prestamo)
+  try {
+    const prestamo = await repository.findOne(validarId(req.params.id))
+    if (!prestamo) return res.status(404).json({ success: false, message: 'No se encontró.' })
+    if (req.usuario.rol !== 'encargado' && prestamo.usuarioId !== req.usuario.id) return res.status(403).json({ success: false, message: 'No tienes permiso para ver este préstamo.' })
+    return res.json(prestamo)
+  } catch (error) { return responderErrorPrestamo(res, error) }
 }
 
 // Estudiante o profesor solicita un equipo (una unidad con equipoId)
@@ -85,68 +86,16 @@ const create = async (req, res) => {
   return res.status(201).json(prestamo)
 }
 
-// El encargado aprueba, rechaza o marca como devuelto
+// La ruta previa delega en las mismas operaciones que los endpoints de HU4.
 const cambiarEstado = async (req, res) => {
-  const { estado, equipoId, motivoRechazo } = req.body
-  const permitidos = ['activo', 'rechazado', 'devuelto']
-
-  if (!permitidos.includes(estado)) {
-    return res.status(400).json({ success: false, message: 'Estado inválido.' })
-  }
-
-  const prestamo = await repository.findOne(req.params.id)
-  if (!prestamo) return res.status(404).json({ success: false, message: 'No se encontró.' })
-
-  const desdePendiente = estado === 'activo' || estado === 'rechazado'
-  if (desdePendiente && prestamo.estado !== 'pendiente') {
-    return res.status(409).json({ success: false, message: 'Solo se puede decidir un préstamo pendiente.' })
-  }
-  if (estado === 'devuelto' && prestamo.estado !== 'activo') {
-    return res.status(409).json({ success: false, message: 'Solo se puede devolver un préstamo activo.' })
-  }
-
-  const cambios = { estado }
-
-  if (estado === 'activo') {
-    let unidadId = prestamo.equipoId
-
-    // Solicitud hecha por producto: el encargado indica qué unidad entrega
-    if (!unidadId) {
-      if (!equipoId) {
-        return res
-          .status(400)
-          .json({ success: false, message: 'Indica la unidad (equipoId) que se entrega.' })
-      }
-      const elegida = await equiposRepository.findOne(equipoId)
-      if (!elegida || elegida.productoId !== prestamo.productoId) {
-        return res
-          .status(400)
-          .json({ success: false, message: 'La unidad no pertenece al producto solicitado.' })
-      }
-      unidadId = elegida.id
-      cambios.equipoId = unidadId
-    }
-
-    const equipo = await equiposRepository.findOne(unidadId)
-    if (!equipo || equipo.estado !== 'disponible') {
-      return res.status(409).json({ success: false, message: 'El equipo ya no está disponible.' })
-    }
-    await equiposRepository.update({ estado: 'prestado' }, unidadId)
-  }
-
-  if (estado === 'rechazado') {
-    const motivo = textoOpcional(motivoRechazo)
-    if (motivo) cambios.motivoRechazo = motivo
-  }
-
-  if (estado === 'devuelto') {
-    cambios.fechaDevolucion = new Date()
-    await equiposRepository.update({ estado: 'disponible' }, prestamo.equipoId)
-  }
-
-  const actualizado = await repository.update(cambios, req.params.id)
-  if (!actualizado) return res.status(400).json({ success: false, message: 'No se pudo actualizar.' })
-  return res.json(actualizado)
+  try {
+    objetoPrestamo(req.body, ['estado','equipoId','motivoAprobacion','autorizacionVerificada','motivoRechazo','detalle','fechaEntrega','accesoriosEntregados','observacionesEntrega','fechaDevolucionReal'])
+    const { estado, ...datos } = req.body
+    const acciones = { aprobado: hu4.aprobar, rechazado: hu4.rechazar, activo: hu4.entregar, devuelto: hu4.devolver }
+    if (!Object.hasOwn(acciones, estado)) throw new ErrorPrestamo(400, 'Estado inválido. Usa aprobado, rechazado, activo o devuelto.')
+    req.body = datos
+    return acciones[estado](req, res)
+  } catch (error) { return responderErrorPrestamo(res, error) }
 }
 
 // Retirar y resolver usan los mismos bloqueos para no perder una aprobación simultánea.

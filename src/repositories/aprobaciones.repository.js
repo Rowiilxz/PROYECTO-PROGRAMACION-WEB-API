@@ -135,3 +135,20 @@ export async function retirarPendiente(id, actorId, administrador = false) {
     return { eliminado: true }
   })
 }
+
+// Compatibilidad con la devolución básica anterior. Daños, penalidades y
+// renovación siguen correspondiendo a HU5 y no se implementan en este método.
+export async function devolverCompatible(id, fecha, actorId) {
+  return conPrestamoBloqueado(id, async ({ prestamo, unidades, transaction }) => {
+    await encargadoActual(actorId, transaction)
+    if (prestamo.estado !== 'activo') throw new ErrorPrestamo(409, 'Solo se devuelve un préstamo activo.')
+    const unidad = unidades.find((u) => u.id === prestamo.equipoId)
+    if (!unidad || unidad.estado !== 'prestado') throw new ErrorPrestamo(409, 'El estado de la unidad no coincide con el préstamo activo.')
+    const otro = await Prestamo.count({ where: { equipoId: unidad.id, estado: 'activo', id: { [Op.ne]: prestamo.id } }, transaction })
+    if (otro) throw new ErrorPrestamo(409, 'Hay otro préstamo activo asociado a esta unidad.')
+    if (fecha > new Date() || (prestamo.fechaEntrega && fecha < prestamo.fechaEntrega)) throw new ErrorPrestamo(400, 'La fecha real de devolución no es válida.')
+    await unidad.update({ estado: 'disponible', motivoEstado: 'Devolución registrada', historialEstados: [...(unidad.historialEstados || []),
+      { anterior: 'prestado', estado: 'disponible', motivo: 'Devolución registrada', fecha: new Date().toISOString() }] }, { transaction })
+    return prestamo.update({ estado: 'devuelto', fechaDevolucionReal: fecha }, { transaction })
+  })
+}
