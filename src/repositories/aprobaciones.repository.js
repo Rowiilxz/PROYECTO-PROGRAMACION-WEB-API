@@ -1,3 +1,5 @@
+import { crearConstancia } from '../utils/constanciaPrestamo.js'
+import { diaPlanificado } from '../utils/disponibilidadPrestamos.js'
 import { Op } from 'sequelize'
 import sequelize from '../config/database.js'
 import { Producto, Equipo, Prestamo, Usuario } from '../models/relaciones.js'
@@ -75,5 +77,31 @@ export async function reprogramarSolicitud(id, datos, actorId) {
     const compromisos = await consultarCompromisos(producto, unidades, transaction)
     if (!unidadesDisponibles(propuesta, unidades, compromisos).length) throw new ErrorPrestamo(409, 'No hay una unidad libre durante las fechas propuestas.')
     return prestamo.update({ fechaInicio: datos.fechaInicio, fechaDevolucion: datos.fechaDevolucion }, { transaction })
+  })
+}
+
+export async function registrarEntrega(id, entrega, actorId) {
+  return conPrestamoBloqueado(id, async ({ prestamo, producto, unidades, usuario, transaction }) => {
+    const encargado = await encargadoActual(actorId, transaction)
+    if (prestamo.estado !== 'aprobado' || prestamo.fechaEntrega || prestamo.constancia) throw new ErrorPrestamo(409, 'Solo se entrega una solicitud aprobada que no tenga entrega registrada.')
+    comprobarProducto(producto, prestamo)
+    if (usuario.estado !== 'activo') throw new ErrorPrestamo(409, 'El solicitante no está habilitado.')
+    const unidad = unidades.find((u) => u.id === prestamo.equipoId)
+    if (!unidad || unidad.estado !== 'disponible') throw new ErrorPrestamo(409, 'La unidad ya no está disponible para entregar.')
+    const diaEntrega = entrega.fechaEntrega.toLocaleDateString('en-CA', { timeZone: 'America/Lima' })
+    if (entrega.fechaEntrega > new Date() || diaEntrega < diaPlanificado(prestamo.fechaInicio) || diaEntrega > diaPlanificado(prestamo.fechaDevolucion)) {
+      throw new ErrorPrestamo(400, 'La entrega debe estar dentro del rango aprobado y no ser futura.', { fechaEntrega: 'Revisa la fecha y hora de entrega.' })
+    }
+    const accesorios = producto?.accesorios || []
+    if (accesorios.length !== entrega.accesoriosEntregados.length || accesorios.some((nombre) => !entrega.accesoriosEntregados.some((a) => a.nombre === nombre))) {
+      throw new ErrorPrestamo(400, 'Indica cuáles de los accesorios del equipo fueron entregados.', { accesoriosEntregados: 'La lista debe corresponder a los accesorios actuales del producto.' })
+    }
+    const compromisos = await consultarCompromisos(producto, unidades, transaction)
+    if (!unidadesDisponibles(prestamo, unidades, compromisos).some((u) => u.id === unidad.id)) throw new ErrorPrestamo(409, 'La unidad tiene otro compromiso en el rango aprobado.')
+    const codigo = prestamo.codigo || `PRE-${hoyEnLima().slice(0,4)}-${String(prestamo.id).padStart(4,'0')}`
+    const constancia = crearConstancia({ prestamo: { ...prestamo.toJSON(), codigo }, usuario, producto, unidad, encargado, entrega })
+    await unidad.update({ estado: 'prestado', motivoEstado: 'Entrega registrada', historialEstados: [ ...(unidad.historialEstados || []),
+      { anterior: unidad.estado, estado: 'prestado', motivo: 'Entrega registrada', fecha: new Date().toISOString() } ] }, { transaction })
+    return prestamo.update({ estado: 'activo', codigo, ...entrega, entregadoPor: actorId, constancia }, { transaction })
   })
 }
