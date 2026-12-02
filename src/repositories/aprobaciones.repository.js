@@ -64,3 +64,16 @@ export async function rechazarSolicitud(id, datos, actorId) {
     return prestamo.update({ estado: 'rechazado', motivoRechazo: datos.motivoRechazo }, { transaction })
   })
 }
+
+export async function reprogramarSolicitud(id, datos, actorId) {
+  return conPrestamoBloqueado(id, async ({ prestamo, producto, unidades, transaction }) => {
+    await encargadoActual(actorId, transaction)
+    exigirPendiente(prestamo)
+    comprobarProducto(producto, prestamo)
+    const propuesta = { ...prestamo.toJSON(), ...datos }
+    validarRangoSolicitud(propuesta, producto)
+    const compromisos = await consultarCompromisos(producto, unidades, transaction)
+    if (!unidadesDisponibles(propuesta, unidades, compromisos).length) throw new ErrorPrestamo(409, 'No hay una unidad libre durante las fechas propuestas.')
+    return prestamo.update({ fechaInicio: datos.fechaInicio, fechaDevolucion: datos.fechaDevolucion }, { transaction })
+  })
+}
