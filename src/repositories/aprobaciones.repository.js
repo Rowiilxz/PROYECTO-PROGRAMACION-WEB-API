@@ -40,3 +40,19 @@ function exigirPendiente(prestamo) {
 function comprobarProducto(producto, prestamo) {
   if (prestamo.productoId && (!producto || producto.eliminado)) throw new ErrorPrestamo(409, 'El producto ya no está disponible.')
 }
+
+export async function aprobarSolicitud(id, datos, actorId) {
+  return conPrestamoBloqueado(id, async ({ prestamo, producto, unidades, usuario, transaction }) => {
+    await encargadoActual(actorId, transaction)
+    exigirPendiente(prestamo)
+    comprobarProducto(producto, prestamo)
+    if (usuario.estado !== 'activo' || !Number.isFinite(Number(usuario.deudaPendiente)) || Number(usuario.deudaPendiente) > 0) throw new ErrorPrestamo(409, 'El solicitante no está habilitado o tiene deuda pendiente.')
+    validarRangoSolicitud(prestamo, producto)
+    if (producto?.requiereAutorizacion && !datos.autorizacionVerificada) throw new ErrorPrestamo(400, 'Confirma la autorización adicional del equipo.', { autorizacionVerificada: 'Debes verificar la autorización del docente.' })
+    const compromisos = await consultarCompromisos(producto, unidades, transaction)
+    if (!unidadesDisponibles(prestamo, unidades, compromisos).some((u) => u.id === datos.equipoId)) throw new ErrorPrestamo(409, 'La unidad no pertenece al modelo o ya no está libre en todo el rango.')
+    return prestamo.update({ estado: 'aprobado', equipoId: datos.equipoId, productoId: producto?.id || prestamo.productoId,
+      codigo: prestamo.codigo || `PRE-${hoyEnLima().slice(0,4)}-${String(prestamo.id).padStart(4,'0')}`,
+      aprobadoPor: actorId, aprobadoEn: new Date(), motivoAprobacion: datos.motivoAprobacion }, { transaction })
+  })
+}
