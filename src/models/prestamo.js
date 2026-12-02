@@ -6,6 +6,12 @@ const Prestamo = sequelize.define('prestamo', {
   codigo: { type: DataTypes.STRING, unique: true, allowNull: true },
   aprobadoEn: { type: DataTypes.DATE },
   aprobadoPor: { type: DataTypes.INTEGER, references: { model: 'usuarios', key: 'id' } },
+  fechaEntrega: { type: DataTypes.DATE },
+  entregadoPor: { type: DataTypes.INTEGER, references: { model: 'usuarios', key: 'id' } },
+  accesoriosEntregados: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
+  observacionesEntrega: { type: DataTypes.TEXT },
+  constancia: { type: DataTypes.JSONB },
+  fechaDevolucionReal: { type: DataTypes.DATE },
   fechaInicio: { type: DataTypes.DATE, allowNull: false },
   fechaDevolucion: { type: DataTypes.DATE },
   estado: {
