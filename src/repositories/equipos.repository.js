@@ -41,7 +41,7 @@ repository.cambiarEstado = async (id, { estado, motivo }) => sequelize.transacti
   const unidades = await Equipo.findAll({ where: referencia.productoId ? { productoId: referencia.productoId } : { id }, transaction, lock: transaction.LOCK.UPDATE, order: [['id', 'ASC']] })
   const unidad = unidades.find((u) => u.id === id)
   if (!TRANSICIONES[unidad.estado]?.includes(estado)) throw new ErrorInventario(409, 'La transición no está permitida. Una unidad prestada debe devolverse y una baja es definitiva.')
-  const prestamos = await Prestamo.findAll({ where: { estado: { [Op.in]: ['pendiente', 'activo'] },
+  const prestamos = await Prestamo.findAll({ where: { estado: { [Op.in]: ['pendiente', 'aprobado', 'activo'] },
     [Op.or]: [ ...(unidad.productoId ? [{ productoId: unidad.productoId }] : []), { equipoId: { [Op.in]: unidades.map((u) => u.id) } } ] }, transaction })
   if (prestamos.some((p) => p.equipoId === id)) throw new ErrorInventario(409, 'La unidad tiene un préstamo o solicitud asignados.')
   if (estado !== 'disponible') comprobarCapacidad(unidades, prestamos, id)

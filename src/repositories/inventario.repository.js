@@ -42,7 +42,7 @@ export async function eliminarProducto(id) {
   return sequelize.transaction(async (transaction) => {
     const producto = await productoVigente(id, transaction)
     const unidades = await Equipo.findAll({ where: { productoId: id }, transaction, lock: transaction.LOCK.UPDATE })
-    const compromisos = await Prestamo.count({ where: { estado: { [Op.in]: ['pendiente', 'activo'] },
+    const compromisos = await Prestamo.count({ where: { estado: { [Op.in]: ['pendiente', 'aprobado', 'activo'] },
       [Op.or]: [{ productoId: id }, { equipoId: { [Op.in]: unidades.map((u) => u.id) } }] }, transaction })
     if (compromisos || unidades.some((u) => u.estado === 'prestado')) throw new ErrorInventario(409, 'El producto tiene préstamos o solicitudes pendientes.')
     for (const unidad of unidades) {
