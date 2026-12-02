@@ -56,3 +56,11 @@ export async function aprobarSolicitud(id, datos, actorId) {
       aprobadoPor: actorId, aprobadoEn: new Date(), motivoAprobacion: datos.motivoAprobacion }, { transaction })
   })
 }
+
+export async function rechazarSolicitud(id, datos, actorId) {
+  return conPrestamoBloqueado(id, async ({ prestamo, transaction }) => {
+    await encargadoActual(actorId, transaction)
+    exigirPendiente(prestamo)
+    return prestamo.update({ estado: 'rechazado', motivoRechazo: datos.motivoRechazo }, { transaction })
+  })
+}
