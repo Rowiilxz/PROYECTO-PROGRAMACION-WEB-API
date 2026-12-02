@@ -56,3 +56,24 @@ export function validarRechazo(datos) {
   const detalle = textoPrestamo(datos.detalle, 'detalle', motivo.toLowerCase() === 'otro', 1000)
   return { motivoRechazo: detalle ? `${motivo}: ${detalle}` : motivo }
 }
+
+export function validarEntrega(datos) {
+  objetoPrestamo(datos, ['fechaEntrega','accesoriosEntregados','observacionesEntrega'])
+  if (typeof datos.fechaEntrega !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.test(datos.fechaEntrega) || !Number.isFinite(Date.parse(datos.fechaEntrega))) {
+    throw new ErrorPrestamo(400, 'Fecha de entrega inválida.', { fechaEntrega: 'Envía fecha y hora ISO con zona horaria.' })
+  }
+  fechaDia(datos.fechaEntrega.slice(0,10), 'fechaEntrega')
+  if (!Array.isArray(datos.accesoriosEntregados) || datos.accesoriosEntregados.length > 30) throw new ErrorPrestamo(400, 'Revisa los accesorios.', { accesoriosEntregados: 'Envía una lista de hasta 30 accesorios.' })
+  const accesoriosEntregados = datos.accesoriosEntregados.map((a) => {
+    objetoPrestamo(a, ['nombre','entregado'])
+    if (typeof a.entregado !== 'boolean') throw new ErrorPrestamo(400, 'Cada accesorio debe indicar entregado: true o false.')
+    return { nombre: textoPrestamo(a.nombre, 'accesoriosEntregados', true, 120), entregado: a.entregado }
+  })
+  if (new Set(accesoriosEntregados.map((a) => a.nombre)).size !== accesoriosEntregados.length) throw new ErrorPrestamo(400, 'Hay accesorios repetidos.')
+  return { fechaEntrega: new Date(datos.fechaEntrega), accesoriosEntregados,
+    observacionesEntrega: textoPrestamo(datos.observacionesEntrega, 'observacionesEntrega', false, 3000) }
+}
+export function validarReprogramacion(datos) {
+  objetoPrestamo(datos, ['fechaInicio','fechaDevolucion'])
+  return { fechaInicio: fechaDia(datos.fechaInicio, 'fechaInicio'), fechaDevolucion: fechaDia(datos.fechaDevolucion, 'fechaDevolucion') }
+}
