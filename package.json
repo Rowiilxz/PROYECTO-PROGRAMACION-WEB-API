@@ -7,7 +7,12 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
-    "seed": "node src/seed/seed.js"
+    "seed": "node src/seed/seed.js",
+    "test": "node --test --test-concurrency=1 src/test/*.test.js",
+    "test:hu2": "node --test src/test/hu2.*.test.js",
+    "migrate:hu2": "node src/migrations/hu2.js",
+    "test:hu4": "node --test --test-concurrency=1 src/test/hu4.*.test.js",
+    "migrate:hu4": "node src/migrations/hu4.js"
   },
   "repository": {
     "type": "git",

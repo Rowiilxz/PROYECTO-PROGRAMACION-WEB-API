@@ -1,0 +1,83 @@
+@baseUrl = http://localhost:3000
+# Sustituir por un JWT de encargado de tu entorno de pruebas.
+@token = PEGAR_TOKEN_LOCAL
+@productoId = {{altaProducto.response.body.$.id}}
+@unidadId = {{altaUnidad.response.body.$.id}}
+
+### Crear modelo (201). Cambia codigo/modelo si repites con registros existentes.
+# @name altaProducto
+POST {{baseUrl}}/productos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "codigo": "HU2-PRUEBA-001",
+  "nombre": "Osciloscopio de prueba",
+  "marca": "QA",
+  "modelo": "HU2-001",
+  "categoria": "medicion",
+  "descripcion": "Registro local de prueba",
+  "fotos": ["/imagenes/equipos/osciloscopio.jpg"],
+  "accesorios": ["Sonda", "Cable"]
+}
+
+### Condiciones (200), admite penalidad cero
+PUT {{baseUrl}}/productos/{{productoId}}/condiciones
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"duracionMax": 7, "requiereAutorizacion": true, "admiteRenovacion": false, "penalizacion": 0}
+
+### Registrar unidad (201)
+# @name altaUnidad
+POST {{baseUrl}}/productos/{{productoId}}/unidades
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"codigo": "INV-HU2-PRUEBA-001", "ubicacion": "Almacén H-102", "observaciones": "Sin daño"}
+
+### Inventario interno (200)
+GET {{baseUrl}}/productos/inventario?q=INV-HU2&estado=disponible&categoria=medicion&page=1&limit=8
+Authorization: Bearer {{token}}
+
+### Ficha pública, sin token (200)
+GET {{baseUrl}}/productos/{{productoId}}
+
+### Cambiar estado (200)
+PUT {{baseUrl}}/equipos/{{unidadId}}/estado
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"estado": "mantenimiento", "motivo": "Calibración pendiente"}
+
+### Editar ubicación (200)
+PUT {{baseUrl}}/equipos/{{unidadId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"ubicacion": "Laboratorio H-204", "observaciones": "En calibración"}
+
+### Edición parcial del modelo (200)
+PUT {{baseUrl}}/productos/{{productoId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"descripcion": "Descripción corregida", "accesorios": ["Cable USB"]}
+
+### Baja definitiva (200); no elimina físicamente
+DELETE {{baseUrl}}/equipos/{{unidadId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"motivo": "Fin de vida útil"}
+
+### Baja no reversible (409)
+PUT {{baseUrl}}/equipos/{{unidadId}}/estado
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"estado": "disponible", "motivo": "Prueba inválida"}
+
+### Eliminación lógica del modelo, solo sin compromisos (200)
+DELETE {{baseUrl}}/productos/{{productoId}}
+Authorization: Bearer {{token}}

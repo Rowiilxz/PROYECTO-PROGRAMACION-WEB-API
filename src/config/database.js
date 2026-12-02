@@ -7,7 +7,7 @@ const sequelize = new Sequelize(process.env.DATABASE_URL, {
   dialectModule: pg,
   logging: false,
   dialectOptions: {
-    ssl: { require: true, rejectUnauthorized: false },
+    ssl: process.env.DATABASE_SSL === 'false' ? false : { require: true, rejectUnauthorized: false },
   },
 })
 

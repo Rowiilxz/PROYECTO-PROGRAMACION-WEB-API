@@ -1,3 +1,6 @@
+import * as inventario from '../repositories/inventario.repository.js'
+import { CATEGORIAS, ESTADOS, ErrorInventario, validarId, validarProducto, validarCondiciones } from '../utils/inventario.validation.js'
+import { responderErrorInventario } from '../utils/inventario.response.js'
 import repository, { ORDENES } from '../repositories/productos.repository.js'
 
 // Convierte un valor a entero dentro de [min, max]; si no es número usa el valor por defecto
@@ -25,7 +28,12 @@ const findAll = async (req, res) => {
         .json({ success: false, message: 'disponibilidad debe ser "todas" o "libres".' })
     }
 
+    const categorias = String(req.query.categoria ?? '').split(',').map((c) => c.trim()).filter(Boolean)
+    if (categorias.some((c) => !CATEGORIAS.includes(c))) throw new ErrorInventario(400, 'Categoría inválida.')
+    if (req.query.estado && !ESTADOS.includes(req.query.estado)) throw new ErrorInventario(400, 'Estado de unidad inválido.')
     const resultado = await repository.findAll({
+      inventario: req.inventario === true,
+      estado: req.inventario ? req.query.estado : undefined,
       q: String(req.query.q ?? '').trim().slice(0, 80),
       categorias: String(req.query.categoria ?? '')
         .split(',')
@@ -39,14 +47,13 @@ const findAll = async (req, res) => {
 
     return res.status(200).json(resultado)
   } catch (error) {
-    console.log(error)
-    return res.status(500).json({ success: false, message: 'Error al listar los productos.' })
+    return responderErrorInventario(res, error)
   }
 }
 
 // GET /productos/:id
 const findOne = async (req, res) => {
-  if (!/^\d+$/.test(req.params.id)) {
+  if (!/^[1-9]\d*$/.test(req.params.id) || Number(req.params.id) > 2147483647) {
     return res.status(400).json({ success: false, message: 'El id debe ser un número.' })
   }
 
@@ -55,9 +62,38 @@ const findOne = async (req, res) => {
     if (!producto) return res.status(404).json({ success: false, message: 'No se encontró.' })
     return res.status(200).json(producto)
   } catch (error) {
-    console.log(error)
-    return res.status(500).json({ success: false, message: 'Error al buscar el producto.' })
+    return responderErrorInventario(res, error)
   }
 }
 
-export default { findAll, findOne }
+const listarInventario = (req, res) => {
+  req.inventario = true
+  return findAll(req, res)
+}
+
+const create = async (req, res) => {
+  try { return res.status(201).json(await inventario.crearProducto(validarProducto(req.body))) }
+  catch (error) { return responderErrorInventario(res, error) }
+}
+
+const update = async (req, res) => {
+  try { return res.json(await inventario.editarProducto(validarId(req.params.id), validarProducto(req.body, true))) }
+  catch (error) { return responderErrorInventario(res, error) }
+}
+
+const remove = async (req, res) => {
+  try { return res.json(await inventario.eliminarProducto(validarId(req.params.id))) }
+  catch (error) { return responderErrorInventario(res, error) }
+}
+
+const condiciones = async (req, res) => {
+  try { return res.json(await inventario.leerCondiciones(validarId(req.params.id))) }
+  catch (error) { return responderErrorInventario(res, error) }
+}
+
+const guardarCondiciones = async (req, res) => {
+  try { return res.json(await inventario.guardarCondiciones(validarId(req.params.id), validarCondiciones(req.body))) }
+  catch (error) { return responderErrorInventario(res, error) }
+}
+
+export default { findAll, findOne, listarInventario, create, update, remove, condiciones, guardarCondiciones }

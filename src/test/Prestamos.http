@@ -1,3 +1,4 @@
+# Flujo completo HU4: ver AprobacionEntregaHU4.http. Actualiza las fechas antes de ejecutar.
 @baseUrl = http://localhost:3000
 @tokenEstudiante = {{loginEstudiante.response.body.$.token}}
 @tokenEncargado = {{loginEncargado.response.body.$.token}}
@@ -48,14 +49,18 @@ Authorization: Bearer {{tokenEncargado}}
 GET {{baseUrl}}/prestamos/{{prestamoId}}
 Authorization: Bearer {{tokenEncargado}}
 
-### 7. Encargado aprueba (200, el equipo pasa a prestado)
+### 7. Encargado aprueba (200, estado aprobado; todavía no entrega)
 PUT {{baseUrl}}/prestamos/{{prestamoId}}/estado
 Authorization: Bearer {{tokenEncargado}}
 Content-Type: application/json
 
 {
-  "estado": "activo"
+  "estado": "aprobado",
+  "equipoId": {{equipoId}},
+  "autorizacionVerificada": true
 }
+
+### 7b. Antes de devolver, registra la entrega con fecha y accesorios reales en AprobacionEntregaHU4.http.
 
 ### 8. Encargado marca la devolución (200, el equipo vuelve a disponible)
 PUT {{baseUrl}}/prestamos/{{prestamoId}}/estado
@@ -66,7 +71,7 @@ Content-Type: application/json
   "estado": "devuelto"
 }
 
-### 9. Eliminar préstamo (200)
+### 9. Eliminar préstamo resuelto (409; conserva historial)
 DELETE {{baseUrl}}/prestamos/{{prestamoId}}
 Authorization: Bearer {{tokenEncargado}}
 
@@ -76,7 +81,8 @@ Authorization: Bearer {{tokenEncargado}}
 Content-Type: application/json
 
 {
-  "estado": "rechazado"
+  "estado": "rechazado",
+  "motivoRechazo": "Falta información del curso"
 }
 
 ### 11. Estudiante intenta aprobar (403)

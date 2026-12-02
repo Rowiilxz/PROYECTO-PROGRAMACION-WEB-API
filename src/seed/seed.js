@@ -20,6 +20,8 @@ async function seed() {
       const [, nueva] = await Equipo.findOrCreate({
         where: { codigo: codigoUnidad({ prefijo, inicio }, posicion) },
         defaults: {
+          ubicacion: 'Almacén H-102',
+          observaciones: '',
           nombre: datos.nombre,
           categoria: datos.categoria,
           descripcion: datos.descripcion,
