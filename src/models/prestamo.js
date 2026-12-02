@@ -4,6 +4,7 @@ import { DataTypes } from 'sequelize'
 const Prestamo = sequelize.define('prestamo', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
   codigo: { type: DataTypes.STRING, unique: true, allowNull: true },
+  motivoAprobacion: { type: DataTypes.TEXT },
   aprobadoEn: { type: DataTypes.DATE },
   aprobadoPor: { type: DataTypes.INTEGER, references: { model: 'usuarios', key: 'id' } },
   fechaEntrega: { type: DataTypes.DATE },

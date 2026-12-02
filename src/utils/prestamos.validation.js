@@ -42,3 +42,17 @@ export function validarFiltrosPrestamo(query) {
   }
   return filtros
 }
+
+export function validarAprobacion(datos) {
+  objetoPrestamo(datos, ['equipoId','motivoAprobacion','autorizacionVerificada'])
+  if (datos.autorizacionVerificada !== undefined && typeof datos.autorizacionVerificada !== 'boolean') throw new ErrorPrestamo(400, 'autorizacionVerificada debe ser un booleano.')
+  return { equipoId: validarId(datos.equipoId),
+    motivoAprobacion: textoPrestamo(datos.motivoAprobacion, 'motivoAprobacion', false, 1000) || 'Unidad disponible para el rango solicitado.',
+    autorizacionVerificada: datos.autorizacionVerificada === true }
+}
+export function validarRechazo(datos) {
+  objetoPrestamo(datos, ['motivoRechazo','detalle'])
+  const motivo = textoPrestamo(datos.motivoRechazo, 'motivoRechazo', true, 1000)
+  const detalle = textoPrestamo(datos.detalle, 'detalle', motivo.toLowerCase() === 'otro', 1000)
+  return { motivoRechazo: detalle ? `${motivo}: ${detalle}` : motivo }
+}
