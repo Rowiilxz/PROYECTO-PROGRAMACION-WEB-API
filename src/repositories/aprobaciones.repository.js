@@ -124,3 +124,14 @@ export async function consultarUnidades(id, actorId) {
     return unidadesDisponibles(prestamo, unidades, compromisos).map((u) => ({ id: u.id, codigo: u.codigo, estado: u.estado, ubicacion: u.ubicacion }))
   })
 }
+
+export async function retirarPendiente(id, actorId, administrador = false) {
+  return conPrestamoBloqueado(id, async ({ prestamo, transaction }) => {
+    if (administrador) await encargadoActual(actorId, transaction)
+    else if (prestamo.usuarioId !== actorId) throw new ErrorPrestamo(403, 'Solo puedes retirar tus propias solicitudes.')
+    exigirPendiente(prestamo)
+    if (prestamo.constancia) throw new ErrorPrestamo(409, 'Un préstamo con constancia no se elimina.')
+    await prestamo.destroy({ transaction })
+    return { eliminado: true }
+  })
+}

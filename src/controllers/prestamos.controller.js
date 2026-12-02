@@ -1,3 +1,6 @@
+import { retirarPendiente } from '../repositories/aprobaciones.repository.js'
+import { validarId } from '../utils/prestamos.validation.js'
+import { responderErrorPrestamo } from '../utils/prestamos.response.js'
 import repository from '../repositories/prestamos.repository.js'
 import equiposRepository from '../repositories/equipos.repository.js'
 import productosRepository from '../repositories/productos.repository.js'
@@ -146,29 +149,14 @@ const cambiarEstado = async (req, res) => {
   return res.json(actualizado)
 }
 
-// El estudiante o profesor retira SU solicitud mientras siga pendiente
+// Retirar y resolver usan los mismos bloqueos para no perder una aprobación simultánea.
 const retirar = async (req, res) => {
-  const prestamo = await repository.findOne(req.params.id)
-  if (!prestamo) return res.status(404).json({ success: false, message: 'No se encontró.' })
-
-  if (prestamo.usuarioId !== req.usuario.id) {
-    return res.status(403).json({ success: false, message: 'Solo puedes retirar tus propias solicitudes.' })
-  }
-  if (prestamo.estado !== 'pendiente') {
-    return res
-      .status(409)
-      .json({ success: false, message: 'Solo se puede retirar una solicitud pendiente.' })
-  }
-
-  const resultado = await repository.remove(req.params.id)
-  if (!resultado) return res.status(400).json({ success: false, message: 'No se pudo retirar.' })
-  return res.json(resultado)
+  try { return res.json(await retirarPendiente(validarId(req.params.id), req.usuario.id)) }
+  catch (error) { return responderErrorPrestamo(res, error) }
 }
-
 const remove = async (req, res) => {
-  const resultado = await repository.remove(req.params.id)
-  if (!resultado) return res.status(404).json({ success: false, message: 'No se encontró.' })
-  return res.json(resultado)
+  try { return res.json(await retirarPendiente(validarId(req.params.id), req.usuario.id, true)) }
+  catch (error) { return responderErrorPrestamo(res, error) }
 }
 
 export default { findAll, findOne, create, cambiarEstado, retirar, remove }
