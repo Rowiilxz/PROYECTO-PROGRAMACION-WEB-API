@@ -40,7 +40,7 @@ function exigirPendiente(prestamo) {
   if (prestamo.estado !== 'pendiente') throw new ErrorPrestamo(409, 'Solo se puede resolver una solicitud pendiente.')
 }
 function comprobarProducto(producto, prestamo) {
-  if (prestamo.productoId && (!producto || producto.eliminado)) throw new ErrorPrestamo(409, 'El producto ya no está disponible.')
+  if (producto?.eliminado || (prestamo.productoId && !producto)) throw new ErrorPrestamo(409, 'El producto ya no está disponible.')
 }
 
 export async function aprobarSolicitud(id, datos, actorId) {
@@ -48,7 +48,7 @@ export async function aprobarSolicitud(id, datos, actorId) {
     await encargadoActual(actorId, transaction)
     exigirPendiente(prestamo)
     comprobarProducto(producto, prestamo)
-    if (usuario.estado !== 'activo' || !Number.isFinite(Number(usuario.deudaPendiente)) || Number(usuario.deudaPendiente) > 0) throw new ErrorPrestamo(409, 'El solicitante no está habilitado o tiene deuda pendiente.')
+    if (usuario.estado !== 'activo' || !Number.isFinite(Number(usuario.deudaPendiente)) || Number(usuario.deudaPendiente) !== 0) throw new ErrorPrestamo(409, 'El solicitante no está habilitado o tiene deuda pendiente.')
     validarRangoSolicitud(prestamo, producto)
     if (producto?.requiereAutorizacion && !datos.autorizacionVerificada) throw new ErrorPrestamo(400, 'Confirma la autorización adicional del equipo.', { autorizacionVerificada: 'Debes verificar la autorización del docente.' })
     const compromisos = await consultarCompromisos(producto, unidades, transaction)

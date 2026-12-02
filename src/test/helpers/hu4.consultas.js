@@ -34,4 +34,14 @@ export function casosConsultas(ctx) {
     assert.equal((await ctx.request('GET','/prestamos/vigentes?q=NO-EXISTE-ESTE-CODIGO')).datos.meta.total,0)
     assert.equal((await ctx.request('GET','/prestamos/vigentes?estado=pendiente')).status,400)
   })
+  test('HU4 devuelve errores JSON ante cuerpos inválidos y no acepta fechas imposibles', async () => {
+    const e = await ctx.crear()
+    const r = await fetch(ctx.base + `/prestamos/${e.prestamo.id}/aprobar`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{' })
+    assert.equal(r.status, 400)
+    assert.equal((await r.json()).success, false)
+    await ctx.aprobar(e)
+    assert.equal((await ctx.request('PUT', `/prestamos/${e.prestamo.id}/entrega`, { ...ctx.payloadEntrega(e), fechaEntrega: '2026-02-30T12:00:00Z' })).status,400)
+    assert.equal((await ctx.request('PUT', `/prestamos/${e.prestamo.id}/entrega`, { ...ctx.payloadEntrega(e), fechaEntrega: `${ctx.hoy}T24:00:00Z` })).status,400)
+  })
+
 }

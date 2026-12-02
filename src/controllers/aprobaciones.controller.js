@@ -1,5 +1,5 @@
 import { listarBandeja, listarVigentes } from '../repositories/bandeja.repository.js'
-import { validarFiltrosPrestamo, ErrorPrestamo, objetoPrestamo } from '../utils/prestamos.validation.js'
+import { validarFiltrosPrestamo, ErrorPrestamo, objetoPrestamo, fechaHora } from '../utils/prestamos.validation.js'
 import * as repository from '../repositories/aprobaciones.repository.js'
 import { validarId, validarAprobacion, validarRechazo, validarEntrega, validarReprogramacion } from '../utils/prestamos.validation.js'
 import { responderErrorPrestamo } from '../utils/prestamos.response.js'
@@ -48,7 +48,7 @@ export const devolver = async (req, res) => {
   try {
     objetoPrestamo(req.body, ['fechaDevolucionReal'])
     const valor = req.body.fechaDevolucionReal
-    if (valor !== undefined && (typeof valor !== 'string' || !/T.*(Z|[+-]\d{2}:\d{2})$/.test(valor) || !Number.isFinite(Date.parse(valor)))) throw new ErrorPrestamo(400, 'Envía fechaDevolucionReal en formato ISO con zona horaria.')
-    return res.json(await repository.devolverCompatible(validarId(req.params.id), valor ? new Date(valor) : new Date(), req.usuario.id))
+    const fecha = valor === undefined ? new Date() : fechaHora(valor, 'fechaDevolucionReal')
+    return res.json(await repository.devolverCompatible(validarId(req.params.id), fecha, req.usuario.id))
   } catch (error) { return responderErrorPrestamo(res, error) }
 }

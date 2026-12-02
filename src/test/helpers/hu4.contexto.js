@@ -65,7 +65,7 @@ export async function prepararHu4() {
       const r = await request('PUT', `/prestamos/${e.prestamo.id}/entrega`, payloadEntrega(e))
       assert.equal(r.status, 200, JSON.stringify(r.datos)); return r.datos
     }
-    return { ...modelos, db, request, crear, aprobar, entregar, payloadEntrega, encargado, hoy, sumar,
+    return { ...modelos, db, base, request, crear, aprobar, entregar, payloadEntrega, encargado, hoy, sumar,
       legadoId: anteriores[0].id, legadoUsuarioId: usuarios[0].id,
       cerrar: async () => { server.closeAllConnections(); await new Promise((r) => server.close(r)); await db.close() } }
   } catch (error) {

@@ -37,9 +37,9 @@ app.use('/equipos', verificarToken, equiposRouter)
 app.use('/prestamos', verificarToken, prestamosRouter)
 app.use('/usuarios', verificarToken, usuariosRouter)
 
-// Mantiene las respuestas de validación de HU2 en JSON, incluso si falla el parser.
+// Mantiene las respuestas de validación del API en JSON, incluso si falla el parser.
 app.use((error, req, res, next) => {
-  if (/^\/(productos|equipos)(\/|$)/.test(req.path)) {
+  if (/^\/(productos|equipos|prestamos)(\/|$)/.test(req.path)) {
     if (error.type === 'entity.parse.failed') return res.status(400).json({ success: false, message: 'El cuerpo debe ser JSON válido.' })
     if (error.type === 'entity.too.large') return res.status(413).json({ success: false, message: 'El cuerpo de la solicitud es demasiado grande.' })
   }
