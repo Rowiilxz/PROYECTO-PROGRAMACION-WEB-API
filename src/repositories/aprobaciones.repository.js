@@ -105,3 +105,22 @@ export async function registrarEntrega(id, entrega, actorId) {
     return prestamo.update({ estado: 'activo', codigo, ...entrega, entregadoPor: actorId, constancia }, { transaction })
   })
 }
+
+export async function consultarConstancia(id, actorId) {
+  const prestamo = await Prestamo.findByPk(id)
+  if (!prestamo) throw new ErrorPrestamo(404, 'El préstamo no existe.')
+  const actor = await Usuario.findByPk(actorId)
+  if (!actor || actor.estado !== 'activo' || (actor.rol !== 'encargado' && prestamo.usuarioId !== actor.id)) throw new ErrorPrestamo(403, 'No puedes consultar esta constancia.')
+  if (!prestamo.constancia) throw new ErrorPrestamo(404, 'Este préstamo no tiene una constancia de entrega registrada.')
+  return prestamo.constancia
+}
+
+export async function consultarUnidades(id, actorId) {
+  return conPrestamoBloqueado(id, async ({ prestamo, producto, unidades, transaction }) => {
+    await encargadoActual(actorId, transaction)
+    exigirPendiente(prestamo)
+    comprobarProducto(producto, prestamo)
+    const compromisos = await consultarCompromisos(producto, unidades, transaction)
+    return unidadesDisponibles(prestamo, unidades, compromisos).map((u) => ({ id: u.id, codigo: u.codigo, estado: u.estado, ubicacion: u.ubicacion }))
+  })
+}
