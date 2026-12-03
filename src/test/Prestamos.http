@@ -142,3 +142,110 @@ Content-Type: application/json
 ### 18. Préstamo que no existe (404)
 GET {{baseUrl}}/prestamos/9999
 Authorization: Bearer {{tokenEncargado}}
+
+
+########## H4: estados de préstamos (ver la sección H4 del README) ##########
+# Usa @productoId de un producto con unidades libres y fechas desde hoy.
+@productoId = 1
+
+### H4-1. Solicitar por producto (201, pendiente)
+# @name solicitudH4
+POST {{baseUrl}}/prestamos
+Authorization: Bearer {{tokenEstudiante}}
+Content-Type: application/json
+
+{
+  "productoId": {{productoId}},
+  "fechaInicio": "2026-12-03",
+  "fechaDevolucion": "2026-12-05",
+  "curso": "Circuitos",
+  "motivo": "Práctica de laboratorio"
+}
+
+### H4-2. productoId no numérico (400, el mensaje nombra el campo)
+POST {{baseUrl}}/prestamos
+Authorization: Bearer {{tokenEstudiante}}
+Content-Type: application/json
+
+{
+  "productoId": "abc",
+  "fechaInicio": "2026-12-03",
+  "fechaDevolucion": "2026-12-05"
+}
+
+### H4-3. Solicitante con deuda o sin unidades libres en el rango (409)
+# Con deudaPendiente > 0 en la cuenta, o cuando todas las unidades están comprometidas en esas fechas.
+POST {{baseUrl}}/prestamos
+Authorization: Bearer {{tokenEstudiante}}
+Content-Type: application/json
+
+{
+  "productoId": {{productoId}},
+  "fechaInicio": "2026-12-03",
+  "fechaDevolucion": "2026-12-05"
+}
+
+### H4-4. Unidades disponibles para la solicitud (200)
+# @name unidadesH4
+GET {{baseUrl}}/prestamos/{{solicitudH4.response.body.$.id}}/unidades-disponibles
+Authorization: Bearer {{tokenEncargado}}
+
+### H4-5. Aprobar sin equipoId (400, "Falta el campo equipoId.")
+PUT {{baseUrl}}/prestamos/{{solicitudH4.response.body.$.id}}/estado
+Authorization: Bearer {{tokenEncargado}}
+Content-Type: application/json
+
+{
+  "estado": "aprobado"
+}
+
+### H4-6. Aprobar (200, aprobado)
+PUT {{baseUrl}}/prestamos/{{solicitudH4.response.body.$.id}}/estado
+Authorization: Bearer {{tokenEncargado}}
+Content-Type: application/json
+
+{
+  "estado": "aprobado",
+  "equipoId": {{unidadesH4.response.body.$[0].id}}
+}
+
+### H4-7. Retirar una solicitud ya aprobada (409, "ya fue aprobada; solo se puede retirar mientras está pendiente")
+DELETE {{baseUrl}}/prestamos/{{solicitudH4.response.body.$.id}}/retirar
+Authorization: Bearer {{tokenEstudiante}}
+
+### H4-8. Entregar (200, activo). fechaEntrega en ISO con zona, dentro del rango y no futura
+PUT {{baseUrl}}/prestamos/{{solicitudH4.response.body.$.id}}/estado
+Authorization: Bearer {{tokenEncargado}}
+Content-Type: application/json
+
+{
+  "estado": "activo",
+  "fechaEntrega": "2026-12-03T10:30:00-05:00",
+  "accesoriosEntregados": [],
+  "observacionesEntrega": "Sin observaciones"
+}
+
+### H4-9. Devolver con la ruta específica (200, devuelto). El body es opcional
+PUT {{baseUrl}}/prestamos/{{solicitudH4.response.body.$.id}}/devolucion
+Authorization: Bearer {{tokenEncargado}}
+Content-Type: application/json
+
+{
+  "fechaDevolucionReal": "2026-12-04T17:00:00-05:00"
+}
+
+### H4-10. Devolver otra vez (409, solo se devuelve un préstamo activo)
+PUT {{baseUrl}}/prestamos/{{solicitudH4.response.body.$.id}}/devolucion
+Authorization: Bearer {{tokenEncargado}}
+
+### H4-11. Bandeja filtrada por categoría (200; producto.categoria en cada fila)
+GET {{baseUrl}}/prestamos/bandeja?estado=pendiente&categoria=robotica&page=1&limit=7
+Authorization: Bearer {{tokenEncargado}}
+
+### H4-12. Vigentes de una categoría (200)
+GET {{baseUrl}}/prestamos/vigentes?categoria=medicion
+Authorization: Bearer {{tokenEncargado}}
+
+### H4-13. Categoría inválida (400)
+GET {{baseUrl}}/prestamos/bandeja?categoria=inventada
+Authorization: Bearer {{tokenEncargado}}

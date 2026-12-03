@@ -5,13 +5,15 @@ import { encargadoActual } from './aprobaciones.repository.js'
 
 export const incluirBandeja = [
   { model: Usuario, attributes: ['id','nombre','correo','estado','deudaPendiente'] },
-  { model: Producto, attributes: ['id','nombre','codigo','marca','modelo'] },
+  { model: Producto, attributes: ['id','nombre','codigo','marca','modelo','categoria'] },
   { model: Equipo, attributes: ['id','nombre','codigo','ubicacion'] }
 ]
 export function condicionesBandeja(filtros) {
   const where = {}
   if (filtros.estado && filtros.estado !== 'todos') where.estado = filtros.estado
   for (const campo of ['productoId','equipoId']) if (filtros[campo]) where[campo] = filtros[campo]
+  // Filtra por la categoría del producto incluido (bandeja, contadores y vigentes usan este mismo where).
+  if (filtros.categoria) where['$producto.categoria$'] = filtros.categoria
   if (filtros.desde) where.fechaDevolucion = { [Op.gte]: new Date(`${filtros.desde}T00:00:00Z`) }
   if (filtros.hasta) where.fechaInicio = { [Op.lte]: new Date(`${filtros.hasta}T23:59:59.999Z`) }
   if (filtros.q) {

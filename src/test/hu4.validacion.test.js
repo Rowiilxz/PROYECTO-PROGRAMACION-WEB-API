@@ -9,6 +9,12 @@ test('HU4 valida filtros, paginación y fechas de calendario reales', () => {
   assert.equal(validarFiltrosPrestamo({ estado: 'aprobado', page: '2' }).page, 2)
   for (const query of [{ page: '1.5' }, { limit: '51' }, { estado: 'otro' }, { q: ['a'] }, { desde: '2026-02-30' }, { desde: '2030-02-02', hasta: '2030-01-01' }]) error400(() => validarFiltrosPrestamo(query))
 })
+test('HU4 valida el filtro de categoría de la bandeja', () => {
+  assert.equal(validarFiltrosPrestamo({ categoria: 'redes' }).categoria, 'redes')
+  assert.equal(validarFiltrosPrestamo({ categoria: ' Robotica ' }).categoria, 'robotica')
+  for (const categoria of ['todas', '']) assert.equal(validarFiltrosPrestamo({ categoria }).categoria, undefined)
+  for (const categoria of ['otra', '%', 'redes,robotica']) error400(() => validarFiltrosPrestamo({ categoria }))
+})
 test('HU4 toma actor del token y valida la unidad y autorización', () => {
   assert.equal(validarAprobacion({ equipoId: 3 }).equipoId, 3)
   error400(() => validarAprobacion({ equipoId: 0 }))

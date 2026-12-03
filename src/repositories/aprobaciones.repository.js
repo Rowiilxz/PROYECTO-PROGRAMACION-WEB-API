@@ -36,6 +36,30 @@ export async function consultarCompromisos(producto, unidades, transaction) {
   return Prestamo.findAll({ where: { estado: { [Op.in]: ['aprobado','activo'] },
     [Op.or]: [ ...(producto ? [{ productoId: producto.id }] : []), { equipoId: { [Op.in]: unidades.map((u) => u.id) } } ] }, transaction })
 }
+const ESTADO_LEGIBLE = { aprobado: 'aprobada', rechazado: 'rechazada', activo: 'entregada', devuelto: 'devuelta' }
+
+// Quien solicita debe tener la cuenta activa y sin deuda (mismo criterio que la aprobación).
+export async function exigirSolicitanteHabilitado(id) {
+  const usuario = await Usuario.findByPk(id)
+  if (!usuario || usuario.estado !== 'activo') throw new ErrorPrestamo(409, 'Tu cuenta no está habilitada para solicitar préstamos.')
+  const deuda = Number(usuario.deudaPendiente)
+  if (!Number.isFinite(deuda) || deuda !== 0) {
+    throw new ErrorPrestamo(409, `Tienes una deuda pendiente de S/ ${Number.isFinite(deuda) ? deuda.toFixed(2) : '?'}. Regulariza el pago antes de solicitar un préstamo.`)
+  }
+  return usuario
+}
+
+// Unidades libres en todo el rango para una solicitud nueva, con el mismo criterio que la aprobación.
+// Si se pide una unidad concreta (equipo), solo cuenta esa unidad.
+export async function unidadesLibresParaSolicitud({ producto, equipo, fechaInicio, fechaDevolucion }) {
+  const unidades = producto
+    ? await Equipo.findAll({ where: { productoId: producto.id }, order: [['id','ASC']] })
+    : [equipo]
+  const compromisos = await consultarCompromisos(producto, unidades)
+  const libres = unidadesDisponibles({ id: null, fechaInicio, fechaDevolucion }, unidades, compromisos)
+  return equipo ? libres.filter((u) => u.id === equipo.id) : libres
+}
+
 function exigirPendiente(prestamo) {
   if (prestamo.estado !== 'pendiente') throw new ErrorPrestamo(409, 'Solo se puede resolver una solicitud pendiente.')
 }
@@ -129,7 +153,10 @@ export async function retirarPendiente(id, actorId, administrador = false) {
   return conPrestamoBloqueado(id, async ({ prestamo, transaction }) => {
     if (administrador) await encargadoActual(actorId, transaction)
     else if (prestamo.usuarioId !== actorId) throw new ErrorPrestamo(403, 'Solo puedes retirar tus propias solicitudes.')
-    exigirPendiente(prestamo)
+    if (prestamo.estado !== 'pendiente') {
+      const accion = administrador ? 'eliminar' : 'retirar'
+      throw new ErrorPrestamo(409, `La solicitud ya fue ${ESTADO_LEGIBLE[prestamo.estado] || prestamo.estado}; solo se puede ${accion} mientras está pendiente.`)
+    }
     if (prestamo.constancia) throw new ErrorPrestamo(409, 'Un préstamo con constancia no se elimina.')
     await prestamo.destroy({ transaction })
     return { eliminado: true }

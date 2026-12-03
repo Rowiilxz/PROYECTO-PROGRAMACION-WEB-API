@@ -1,8 +1,9 @@
-import 'dotenv/config'
 import Sequelize from 'sequelize'
 import pg from 'pg'
+// entorno.js carga .env (dotenv) y explica qué falta si DATABASE_URL no está definida.
+import { requerirVariable } from './entorno.js'
 
-const sequelize = new Sequelize(process.env.DATABASE_URL, {
+const sequelize = new Sequelize(requerirVariable('DATABASE_URL'), {
   dialect: 'postgres',
   dialectModule: pg,
   logging: false,

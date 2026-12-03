@@ -46,8 +46,10 @@ export const unidades = async (req, res) => {
 
 export const devolver = async (req, res) => {
   try {
-    objetoPrestamo(req.body, ['fechaDevolucionReal'])
-    const valor = req.body.fechaDevolucionReal
+    // Sin body es válido: fechaDevolucionReal es opcional (por defecto, ahora).
+    const datos = req.body ?? {}
+    objetoPrestamo(datos, ['fechaDevolucionReal'])
+    const valor = datos.fechaDevolucionReal
     const fecha = valor === undefined ? new Date() : fechaHora(valor, 'fechaDevolucionReal')
     return res.json(await repository.devolverCompatible(validarId(req.params.id), fecha, req.usuario.id))
   } catch (error) { return responderErrorPrestamo(res, error) }

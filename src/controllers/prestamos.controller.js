@@ -1,6 +1,6 @@
 import * as hu4 from './aprobaciones.controller.js'
-import { objetoPrestamo, ErrorPrestamo } from '../utils/prestamos.validation.js'
-import { retirarPendiente } from '../repositories/aprobaciones.repository.js'
+import { objetoPrestamo, ErrorPrestamo, idDeCampo } from '../utils/prestamos.validation.js'
+import { retirarPendiente, exigirSolicitanteHabilitado, unidadesLibresParaSolicitud } from '../repositories/aprobaciones.repository.js'
 import { validarId } from '../utils/prestamos.validation.js'
 import { responderErrorPrestamo } from '../utils/prestamos.response.js'
 import repository from '../repositories/prestamos.repository.js'
@@ -8,7 +8,6 @@ import equiposRepository from '../repositories/equipos.repository.js'
 import productosRepository from '../repositories/productos.repository.js'
 import { validarFechasPrestamo } from '../utils/validarFechas.js'
 
-const esId = (valor) => /^\d+$/.test(String(valor))
 const textoOpcional = (valor) => (valor === undefined || valor === null ? null : String(valor).trim() || null)
 
 // El encargado ve todos los préstamos; los demás, solo los suyos
@@ -34,56 +33,55 @@ const findOne = async (req, res) => {
 // Estudiante o profesor solicita un equipo (una unidad con equipoId)
 // o un producto (productoId): en ese caso el encargado elige la unidad al aprobar.
 const create = async (req, res) => {
-  const { equipoId, productoId, fechaInicio, fechaDevolucion, curso, motivo } = req.body
+  try {
+    const { equipoId, productoId, fechaInicio, fechaDevolucion, curso, motivo } = req.body || {}
+    const enviado = (valor) => valor !== undefined && valor !== null && valor !== ''
 
-  if ((!equipoId && !productoId) || !fechaInicio) {
-    return res
-      .status(400)
-      .json({ success: false, message: 'Faltan el equipo (o producto) o la fecha de inicio.' })
-  }
-
-  let equipo = null
-  let producto = null
-
-  if (equipoId) {
-    equipo = await equiposRepository.findOne(equipoId)
-    if (!equipo) return res.status(404).json({ success: false, message: 'El equipo no existe.' })
-    if (equipo.estado !== 'disponible') {
-      return res.status(409).json({ success: false, message: 'El equipo no está disponible.' })
+    if ((!enviado(equipoId) && !enviado(productoId)) || !fechaInicio) {
+      throw new ErrorPrestamo(400, 'Faltan el equipo (o producto) o la fecha de inicio.')
     }
-    if (equipo.productoId) producto = await productosRepository.findOne(equipo.productoId)
-  } else {
-    if (!esId(productoId)) {
-      return res.status(400).json({ success: false, message: 'El productoId debe ser un número.' })
+    // 400: ids con formato inválido (antes de consultar la base)
+    const idEquipo = enviado(equipoId) ? idDeCampo(equipoId, 'equipoId') : null
+    const idProducto = !idEquipo && enviado(productoId) ? idDeCampo(productoId, 'productoId') : null
+
+    let equipo = null
+    let producto = null
+    if (idEquipo) {
+      equipo = await equiposRepository.findOne(idEquipo)
+      if (!equipo) throw new ErrorPrestamo(404, 'El equipo no existe.')
+      if (equipo.estado !== 'disponible') throw new ErrorPrestamo(409, 'El equipo no está disponible.')
+      if (equipo.productoId) producto = await productosRepository.findOne(equipo.productoId)
+    } else {
+      producto = await productosRepository.findOne(idProducto)
+      if (!producto) throw new ErrorPrestamo(404, 'El producto no existe.')
     }
-    producto = await productosRepository.findOne(Number(productoId))
-    if (!producto) return res.status(404).json({ success: false, message: 'El producto no existe.' })
-    if (Number(producto.get('libres')) < 1) {
-      return res
-        .status(409)
-        .json({ success: false, message: 'No hay unidades libres de este producto.' })
+
+    // Fechas y duración (el límite sale del producto; null = sin límite)
+    const errorFechas = validarFechasPrestamo({ fechaInicio, fechaDevolucion }, producto ? producto.duracionMax : null)
+    if (errorFechas) throw new ErrorPrestamo(400, errorFechas)
+
+    // 409: solicitante activo y sin deuda; disponibilidad real en todo el rango
+    await exigirSolicitanteHabilitado(req.usuario.id)
+    const libres = await unidadesLibresParaSolicitud({ producto, equipo, fechaInicio, fechaDevolucion })
+    if (!libres.length) {
+      throw new ErrorPrestamo(409, equipo
+        ? 'El equipo ya está comprometido en las fechas solicitadas.'
+        : 'No hay unidades libres de este producto en las fechas solicitadas.')
     }
-  }
 
-  // Fechas y duración (el límite sale del producto; null = sin límite)
-  const errorFechas = validarFechasPrestamo(
-    { fechaInicio, fechaDevolucion },
-    producto ? producto.duracionMax : null
-  )
-  if (errorFechas) return res.status(400).json({ success: false, message: errorFechas })
+    const prestamo = await repository.create({
+      usuarioId: req.usuario.id, // sale del token, no del body
+      equipoId: equipo ? equipo.id : null,
+      productoId: producto ? producto.id : null,
+      fechaInicio,
+      fechaDevolucion,
+      curso: textoOpcional(curso),
+      motivo: textoOpcional(motivo),
+    })
 
-  const prestamo = await repository.create({
-    usuarioId: req.usuario.id, // sale del token, no del body
-    equipoId: equipo ? equipo.id : null,
-    productoId: producto ? producto.id : null,
-    fechaInicio,
-    fechaDevolucion,
-    curso: textoOpcional(curso),
-    motivo: textoOpcional(motivo),
-  })
-
-  if (!prestamo) return res.status(400).json({ success: false, message: 'No se pudo crear.' })
-  return res.status(201).json(prestamo)
+    if (!prestamo) throw new ErrorPrestamo(400, 'No se pudo crear.')
+    return res.status(201).json(prestamo)
+  } catch (error) { return responderErrorPrestamo(res, error) }
 }
 
 // La ruta previa delega en las mismas operaciones que los endpoints de HU4.

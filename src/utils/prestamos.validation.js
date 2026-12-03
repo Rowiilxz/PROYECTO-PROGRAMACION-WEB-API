@@ -1,8 +1,17 @@
-import { validarId } from './inventario.validation.js'
+import { validarId, CATEGORIAS } from './inventario.validation.js'
 export { validarId }
 
 export class ErrorPrestamo extends Error {
   constructor(status, message, errores = {}) { super(message); this.status = status; this.errores = errores }
+}
+// Id obligatorio de un campo del body, con mensaje que nombra el campo.
+export function idDeCampo(valor, campo) {
+  if (valor === undefined || valor === null || valor === '') {
+    throw new ErrorPrestamo(400, `Falta el campo ${campo}.`, { [campo]: 'Este campo es obligatorio.' })
+  }
+  try { return validarId(valor) } catch {
+    throw new ErrorPrestamo(400, `${campo} debe ser un entero positivo.`, { [campo]: 'Debe ser un entero positivo.' })
+  }
 }
 export function objetoPrestamo(datos, campos) {
   if (!datos || typeof datos !== 'object' || Array.isArray(datos) || Object.keys(datos).some((c) => !campos.includes(c))) {
@@ -23,11 +32,19 @@ export function fechaDia(valor, campo = 'fecha') {
   return valor
 }
 export function validarFiltrosPrestamo(query) {
-  const permitidos = ['q','estado','productoId','equipoId','desde','hasta','page','limit','vencimiento']
+  const permitidos = ['q','estado','productoId','equipoId','categoria','desde','hasta','page','limit','vencimiento']
   if (Object.keys(query).some((k) => !permitidos.includes(k)) || Object.values(query).some((v) => typeof v !== 'string')) throw new ErrorPrestamo(400, 'Filtros no admitidos.')
   const filtros = { q: (query.q || '').trim().slice(0,100), estado: query.estado || 'todos', page: 1, limit: 10 }
   if (!['todos','pendiente','aprobado','activo','rechazado','devuelto'].includes(filtros.estado)) throw new ErrorPrestamo(400, 'Estado de préstamo inválido.')
   for (const campo of ['productoId','equipoId']) if (query[campo] !== undefined) filtros[campo] = validarId(query[campo])
+  // categoria: una de las categorías del inventario (HU2); 'todas' o vacío no filtra.
+  if (query.categoria !== undefined) {
+    const categoria = query.categoria.trim().toLowerCase()
+    if (categoria && categoria !== 'todas') {
+      if (!CATEGORIAS.includes(categoria)) throw new ErrorPrestamo(400, 'Categoría inválida.', { categoria: `Usa una de: ${CATEGORIAS.join(', ')}.` })
+      filtros.categoria = categoria
+    }
+  }
   for (const campo of ['desde','hasta']) if (query[campo]) filtros[campo] = fechaDia(query[campo], campo)
   if (filtros.desde && filtros.hasta && filtros.desde > filtros.hasta) throw new ErrorPrestamo(400, 'El rango de fechas está invertido.')
   for (const [campo,max] of [['page',100000],['limit',50]]) {
@@ -46,7 +63,7 @@ export function validarFiltrosPrestamo(query) {
 export function validarAprobacion(datos) {
   objetoPrestamo(datos, ['equipoId','motivoAprobacion','autorizacionVerificada'])
   if (datos.autorizacionVerificada !== undefined && typeof datos.autorizacionVerificada !== 'boolean') throw new ErrorPrestamo(400, 'autorizacionVerificada debe ser un booleano.')
-  return { equipoId: validarId(datos.equipoId),
+  return { equipoId: idDeCampo(datos.equipoId, 'equipoId'),
     motivoAprobacion: textoPrestamo(datos.motivoAprobacion, 'motivoAprobacion', false, 1000) || 'Unidad disponible para el rango solicitado.',
     autorizacionVerificada: datos.autorizacionVerificada === true }
 }

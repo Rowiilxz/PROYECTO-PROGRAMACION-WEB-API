@@ -134,12 +134,13 @@ El flujo nuevo es `pendiente → aprobado → activo → devuelto`. Alternativam
 | PUT | `/prestamos/:id/rechazar` | Encargado, motivoRechazo obligatorio; detalle obligatorio para Otro |
 | PUT | `/prestamos/:id/reprogramar` | Encargado, fechaInicio y fechaDevolucion; solo pendientes |
 | PUT | `/prestamos/:id/entrega` | Encargado, fechaEntrega, accesoriosEntregados y observacionesEntrega |
+| PUT | `/prestamos/:id/devolucion` | Encargado, fechaDevolucionReal opcional; solo activos (ver sección H4) |
 | GET | `/prestamos/:id/constancia` | Encargado o propietario habilitado, antes y después de devolver |
 | GET | `/prestamos/vigentes` | Encargado, `{data, meta, resumen}`; solo activos |
 
 Todas requieren JWT. El encargado se vuelve a comprobar contra la base, no solo contra el rol del token. Para la constancia se comprueba además el propietario. Los resultados de escritura devuelven el préstamo persistido; errores usan `{success:false,message,errores?}` con 400/401/403/404/409/500. `errores` permite mostrar la validación junto al campo correspondiente.
 
-Bandeja admite `q`, `estado`, `productoId`, `equipoId`, `desde`, `hasta`, `page` y `limit`. Estado admite pendiente, aprobado, activo, rechazado, devuelto o todos. El rango filtra solicitudes que se cruzan con esas fechas, no solo las creadas dentro del periodo. La búsqueda incluye código de préstamo, código de producto o unidad, estudiante, curso y motivo. Los contadores respetan los filtros excepto estado.
+Bandeja admite `q`, `estado`, `productoId`, `equipoId`, `categoria`, `desde`, `hasta`, `page` y `limit`. Estado admite pendiente, aprobado, activo, rechazado, devuelto o todos. El rango filtra solicitudes que se cruzan con esas fechas, no solo las creadas dentro del periodo. La búsqueda incluye código de préstamo, código de producto o unidad, estudiante, curso y motivo. Los contadores respetan los filtros excepto estado.
 
 Vigentes admite los mismos filtros y `vencimiento=todos|hoy|vencidos|proximos`. Clasifica según la fecha pactada y el día actual en America/Lima. Su resumen incluye total, vencidos, hoy, proximos y sinFecha. La respuesta identifica cada fila como vencido, vence_hoy, en_curso o sin_fecha. Page parte de 1; limit va de 1 a 50.
 
@@ -193,3 +194,98 @@ Resultado ejecutado: **49 pruebas aprobadas, cero fallos y cero omitidas**: 21 d
 `src/test/AprobacionEntregaHU4.http` contiene ejemplos para el grupo. Cambiar tokens, ids y fechas antes de ejecutarlos. Quedan pendientes la migración del entorno compartido, el despliegue, la conexión del frontend y la integración completa de HU5. No se probaron los ejemplos manuales contra el API público.
 
 Se utilizó Codex para implementar HU4 sobre el código existente y preparar las pruebas. El prompt pidió código sencillo, sin comentarios decorativos y commits pequeños; para la declaración individual se debe indicar el modelo mostrado en la interfaz, los prompts y la revisión realizada por el estudiante. No se presentan estas pruebas locales como evidencia de despliegue en la nube.
+
+## H4 Gestión de estados de préstamos
+
+Esta sección resume el contrato de estados para integrar el frontend. Complementa la sección HU4 anterior.
+
+### Transiciones
+
+```
+pendiente ──aprobar──▶ aprobado ──entrega──▶ activo ──devolución──▶ devuelto
+    │
+    ├──rechazar──▶ rechazado
+    └──retirar (estudiante) / eliminar (encargado) ──▶ se borra el registro
+```
+
+| Acción | Ruta específica | Equivalente en `PUT /prestamos/:id/estado` | Desde | Hacia | Rol |
+| --- | --- | --- | --- | --- | --- |
+| Solicitar | `POST /prestamos` | — | — | pendiente | estudiante, profesor |
+| Retirar | `DELETE /prestamos/:id/retirar` | — | pendiente | (borrado) | dueño de la solicitud |
+| Aprobar | `PUT /prestamos/:id/aprobar` | `{ "estado": "aprobado", ... }` | pendiente | aprobado | encargado activo |
+| Rechazar | `PUT /prestamos/:id/rechazar` | `{ "estado": "rechazado", ... }` | pendiente | rechazado | encargado activo |
+| Reprogramar | `PUT /prestamos/:id/reprogramar` | — | pendiente | pendiente | encargado activo |
+| Entregar | `PUT /prestamos/:id/entrega` | `{ "estado": "activo", ... }` | aprobado | activo | encargado activo |
+| Devolver | `PUT /prestamos/:id/devolucion` | `{ "estado": "devuelto", ... }` | activo | devuelto | encargado activo |
+| Eliminar | `DELETE /prestamos/:id` | — | pendiente | (borrado) | encargado activo |
+
+`/estado` se mantiene por compatibilidad: valida el mismo body que la ruta específica y llama a la misma operación. Para el frontend se recomiendan las rutas específicas, una por operación del `PrestamoContext`.
+
+### Filtro por categoría (bandeja y vigentes)
+
+`GET /prestamos/bandeja` y `GET /prestamos/vigentes` aceptan `categoria`, con los mismos valores que el inventario (HU2): `robotica`, `medicion`, `audiovisual`, `computo`, `redes` o `fisica`. Se ignoran mayúsculas y espacios exteriores. `todas` o vacío no filtra. Un valor distinto responde 400 "Categoría inválida.".
+
+- El filtro se aplica a la categoría del producto del préstamo, también en `contadores` (bandeja) y en `resumen` (vigentes).
+- Cada fila devuelve `producto.categoria`, para que el frontend la muestre sin otra consulta.
+- Los préstamos antiguos creados solo con `equipoId` y sin producto no coinciden con ninguna categoría.
+
+Ejemplo: `GET /prestamos/bandeja?estado=pendiente&categoria=robotica&page=1&limit=7`.
+
+### Bodies
+
+| Operación | Campos | Notas |
+| --- | --- | --- |
+| Solicitar | `productoId` o `equipoId` (entero positivo), `fechaInicio`, `fechaDevolucion` (AAAA-MM-DD), `curso?`, `motivo?` | Si se envían ambos ids, manda `equipoId` |
+| Aprobar | `equipoId` (obligatorio), `motivoAprobacion?`, `autorizacionVerificada?` (booleano) | La unidad sale de `GET /prestamos/:id/unidades-disponibles` |
+| Rechazar | `motivoRechazo` (obligatorio), `detalle` (obligatorio si el motivo es "Otro") | Se guarda como `motivo: detalle` |
+| Reprogramar | `fechaInicio`, `fechaDevolucion` (AAAA-MM-DD) | |
+| Entregar | `fechaEntrega` (ISO con zona), `accesoriosEntregados: [{ nombre, entregado }]`, `observacionesEntrega?` | Un elemento por cada accesorio del producto |
+| Devolver | `fechaDevolucionReal?` (ISO con zona) | Sin body o sin fecha usa la hora actual |
+
+Campos no previstos en el body (por ejemplo, `motivoRechazo` al aprobar) responden 400.
+
+### Validaciones al solicitar (`POST /prestamos`)
+
+1. 400: falta `productoId`/`equipoId` o `fechaInicio`; un id no es entero positivo (el mensaje nombra el campo); fechas inválidas, en el pasado o por encima de `duracionMax`.
+2. 404: el producto o el equipo no existe.
+3. 409: la cuenta del solicitante no está activa o tiene `deudaPendiente` distinta de 0.
+4. 409: no hay ninguna unidad libre en **todo** el rango pedido. Se usa el mismo cálculo que la aprobación (`unidadesDisponibles`): cuentan como compromisos los préstamos aprobados y activos, y un activo vencido sigue ocupando su unidad. Una solicitud pendiente no reserva unidades.
+
+La aprobación vuelve a comprobar todo dentro de una transacción con bloqueos, porque entre la solicitud y la decisión pueden cambiar la deuda o la disponibilidad.
+
+### Errores
+
+Todas las rutas de préstamos responden errores con `{ success: false, message, errores? }`.
+
+| Código | Cuándo |
+| --- | --- |
+| 400 | Body o id con formato inválido, campo desconocido, estado inválido, fechas fuera de regla, accesorios incompletos, falta la autorización verificada |
+| 401 | Sin token o token vencido |
+| 403 | Rol sin permiso, encargado no activo, solicitud o constancia ajena |
+| 404 | El préstamo, producto o equipo no existe (o la solicitud fue retirada) |
+| 409 | Transición fuera de orden (por ejemplo, aprobar algo ya resuelto), solicitante con deuda o no habilitado, unidad no libre en el rango |
+
+### Mapeo con el frontend (`PROYECTO-PROGRAMACION-WEB`)
+
+El frontend todavía guarda los datos en localStorage. Al conectarlo:
+
+| Frontend | API |
+| --- | --- |
+| Solicitud `Enviada` | `pendiente` |
+| Solicitud `Aprobada` + préstamo `Pendiente de entrega` | `aprobado` |
+| Solicitud `Entregada` + préstamo `Entregado` | `activo` |
+| Solicitud `Devuelta` + préstamo `Devuelto` | `devuelto` |
+| Solicitud `Rechazada` | `rechazado` |
+| Solicitud `Retirada` (se conserva) | La API borra el registro; el front debe quitarla de la lista |
+| Código de solicitud (`SOL-…`) y de préstamo | `id` numérico; `codigo` (`PRE-AAAA-NNNN`) se asigna al aprobar |
+| Unidad por código (`OSC-042`) | `equipoId` numérico; el código está en `equipo.codigo` |
+| Filtros de la bandeja (`filtroEquipo`, `filtroCategoria`, `fechaDesde`/`fechaHasta`, búsqueda, 7 por página) | `productoId`, `categoria`, `desde`/`hasta`, `q`, `page` y `limit=7` |
+| Formulario: `equipoId: producto.id`, `inicio`, `devolucion` | `productoId`, `fechaInicio`, `fechaDevolucion` (el `equipoId` del front es el id del producto) |
+| `fechaEntrega` de `datetime-local` (sin zona) | Enviar `new Date(valor).toISOString()` |
+| Entrega `{ accesorios, observaciones }` | `{ accesoriosEntregados, observacionesEntrega }` |
+
+Pendiente en el backend (HU5): renovación, y en la devolución daños, faltantes, penalidad, deuda, retrasos y envío de la unidad a mantenimiento. Hoy la devolución solo registra `fechaDevolucionReal` y la unidad vuelve a `disponible`.
+
+### Pruebas H4
+
+Con bases locales aisladas `*_test` en 127.0.0.1 (ver "Pruebas HU4"): `npm run test:hu4` da 30/30 y `npm test` (HU2 + HU4) da 51/51. Incluyen la validación del filtro `categoria` y su efecto en bandeja, contadores y vigentes.

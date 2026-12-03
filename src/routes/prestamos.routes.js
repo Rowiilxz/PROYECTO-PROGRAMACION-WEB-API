@@ -16,6 +16,8 @@ router.put('/:id/aprobar', permitirRoles('encargado'), hu4.aprobar)
 router.put('/:id/rechazar', permitirRoles('encargado'), hu4.rechazar)
 router.put('/:id/entrega', permitirRoles('encargado'), hu4.entregar)
 router.put('/:id/reprogramar', permitirRoles('encargado'), hu4.reprogramar)
+// Devolución básica (H4): misma lógica que PUT /:id/estado con estado 'devuelto'
+router.put('/:id/devolucion', permitirRoles('encargado'), hu4.devolver)
 
 // Estudiantes y profesores solicitan
 router.post('/', permitirRoles('estudiante', 'profesor'), controller.create)

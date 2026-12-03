@@ -1,6 +1,17 @@
-import app from './app.js'
-import sequelize from './src/config/database.js'
-import './src/models/relaciones.js'
+// Arranque local (npm run dev / npm start). Vercel usa app.js directamente.
+import { variablesFaltantes, mensajeFaltantes, avisarDatabaseSsl } from './src/config/entorno.js'
+
+// Se valida antes de cargar app.js y la base, para no terminar en ERR_INVALID_ARG_TYPE dentro de Sequelize.
+const faltantes = variablesFaltantes(['DATABASE_URL', 'JWT_SECRET'])
+if (faltantes.length > 0) {
+  console.error(mensajeFaltantes(faltantes))
+  process.exit(1)
+}
+avisarDatabaseSsl()
+
+const { default: app } = await import('./app.js')
+const { default: sequelize } = await import('./src/config/database.js')
+await import('./src/models/relaciones.js')
 
 // prueba
 async function main() {
