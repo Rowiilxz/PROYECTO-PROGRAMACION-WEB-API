@@ -133,7 +133,7 @@ if (!url) {
     const hoy = new Date(); hoy.setUTCHours(0,0,0,0)
     const inicio = new Date(hoy.getTime() + 86400000)
     const fin = new Date(inicio.getTime() + 5 * 86400000)
-    assert.equal((await request('POST', '/prestamos', { productoId: p.producto.id, fechaInicio: inicio.toISOString().slice(0,10), fechaDevolucion: fin.toISOString().slice(0,10) }, 'estudiante')).status, 400)
+    assert.equal((await request('POST', '/prestamos', { productoId: p.producto.id, fechaInicio: inicio.toISOString().slice(0,10), fechaDevolucion: fin.toISOString().slice(0,10), curso: 'Circuitos', motivo: 'Práctica de laboratorio de mediciones' }, 'estudiante')).status, 400)
   })
 
   test('unidades: código único, ubicación editable y vínculo de producto inmutable', async () => {
@@ -222,6 +222,93 @@ if (!url) {
     assert.ok(cambio.datos.imagen.length > 255)
     const viejo = await Producto.create({ codigo: `${prefijo}-SIN-MARCA`, nombre: 'Registro antiguo' })
     assert.equal((await request('PUT', `/productos/${viejo.id}`, { descripcion: 'Actualizada' })).status, 200)
+  })
+
+  // ---- Bloque 3 (alineación HU-2 con el front) ----
+  const { ESTADOS } = await import('../utils/inventario.validation.js')
+  const { hoyEnLima } = await import('../utils/validarFechas.js')
+  // Encargado real en la base: las acciones de HU4 comprueban el rol guardado, no solo el del token.
+  async function encargadoReal() {
+    const enc = await Usuario.create({ nombre: 'Encargado HU2', correo: `${prefijo}-enc-${++contador}@test.local`, password: 'hash-no-real', rol: 'encargado' })
+    return jwt.sign({ id: enc.id, rol: 'encargado' }, process.env.JWT_SECRET, { expiresIn: '10m' })
+  }
+  async function conToken(method, path, body, token) {
+    const r = await fetch(base + path, { method, headers: { Authorization: `Bearer ${token}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) })
+    return { status: r.status, datos: await r.json() }
+  }
+  const resumen = async (p) => {
+    const d = (await request('GET', `/productos/${p.producto.id}`, undefined, null)).datos
+    return { total: d.total, activas: d.activas, libres: d.libres, estados: d.unidades.map((u) => u.estado).sort() }
+  }
+
+  test('HU2 los estados del backend son exactamente los 4 del front (Disponible, Prestada, Mantenimiento, De baja)', async () => {
+    // Correspondencia documentada en el README: Disponible=disponible, Prestada=prestado, Mantenimiento=mantenimiento, De baja=de_baja.
+    assert.deepEqual([...ESTADOS].sort(), ['de_baja', 'disponible', 'mantenimiento', 'prestado'])
+    // Las etiquetas del front no se aceptan tal cual: el front debe enviar el valor del backend.
+    for (const etiqueta of ['Disponible', 'Prestada', 'De baja', 'de baja']) {
+      assert.equal((await request('GET', `/productos/inventario?estado=${encodeURIComponent(etiqueta)}`)).status, 400, etiqueta)
+    }
+    const p = await crear(1)
+    assert.equal((await request('PUT', `/equipos/${p.unidades[0].id}/estado`, { estado: 'Mantenimiento', motivo: 'Etiqueta' })).status, 400)
+    // 'prestado' solo se alcanza registrando una entrega (HU4), nunca a mano.
+    assert.equal((await request('PUT', `/equipos/${p.unidades[0].id}/estado`, { estado: 'prestado', motivo: 'A mano' })).status, 400)
+  })
+
+  test('HU2 contador: total, activas y disponibles con unidades en los 4 estados y tras entrega/devolución', async () => {
+    const p = await crear(4)
+    const [libre, taller, baja, prestar] = p.unidades
+    assert.deepEqual(await resumen(p), { total: 4, activas: 4, libres: 4, estados: ['disponible', 'disponible', 'disponible', 'disponible'] })
+    assert.equal((await request('PUT', `/equipos/${taller.id}/estado`, { estado: 'mantenimiento', motivo: 'Calibración' })).status, 200)
+    assert.equal((await request('PUT', `/equipos/${baja.id}/estado`, { estado: 'de_baja', motivo: 'Pantalla rota' })).status, 200)
+
+    // Préstamo real: solicitud (estudiante) -> aprobación con unidad -> entrega (encargado).
+    const tokenEnc = await encargadoReal()
+    const hoy = hoyEnLima()
+    const manana = new Date(Date.parse(hoy + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10)
+    const sol = await request('POST', '/prestamos', { productoId: p.producto.id, fechaInicio: hoy, fechaDevolucion: manana, curso: 'Circuitos', motivo: 'Práctica de laboratorio de mediciones' }, 'estudiante')
+    assert.equal(sol.status, 201, JSON.stringify(sol.datos))
+    // Aprobada pero sin entregar: la unidad sigue físicamente disponible (igual que en el front, que la marca Prestada al entregar).
+    assert.equal((await conToken('PUT', `/prestamos/${sol.datos.id}/aprobar`, { equipoId: prestar.id }, tokenEnc)).status, 200)
+    assert.equal((await resumen(p)).libres, 2)
+    const entrega = await conToken('PUT', `/prestamos/${sol.datos.id}/entrega`, { fechaEntrega: new Date().toISOString(), accesoriosEntregados: [{ nombre: 'Cable', entregado: true }] }, tokenEnc)
+    assert.equal(entrega.status, 200, JSON.stringify(entrega.datos))
+
+    assert.deepEqual(await resumen(p), { total: 4, activas: 3, libres: 1, estados: ['de_baja', 'disponible', 'mantenimiento', 'prestado'] })
+    for (const estado of ESTADOS) {
+      const r = await request('GET', `/productos/inventario?q=${p.producto.modelo}&estado=${estado}`)
+      assert.equal(r.datos.meta.total, 1, estado)
+      assert.deepEqual([r.datos.data[0].total, r.datos.data[0].activas, r.datos.data[0].libres], [4, 3, 1], estado)
+    }
+    const catalogo = await request('GET', `/productos?q=${p.producto.modelo}&disponibilidad=libres`, undefined, null)
+    assert.equal(catalogo.datos.meta.total, 1)
+    assert.equal(catalogo.datos.data[0].libres, 1)
+
+    // Devolución y fin de mantenimiento devuelven las unidades al contador; la baja no vuelve.
+    assert.equal((await conToken('PUT', `/prestamos/${sol.datos.id}/devolucion`, undefined, tokenEnc)).status, 200)
+    assert.equal((await resumen(p)).libres, 2)
+    assert.equal((await request('PUT', `/equipos/${taller.id}/estado`, { estado: 'disponible', motivo: 'Calibrado' })).status, 200)
+    assert.deepEqual(await resumen(p), { total: 4, activas: 3, libres: 3, estados: ['de_baja', 'disponible', 'disponible', 'disponible'] })
+    // Sin unidades libres el catálogo lo sigue mostrando (tiene activas) pero no con disponibilidad=libres.
+    for (const u of [libre, prestar, taller]) assert.equal((await request('PUT', `/equipos/${u.id}/estado`, { estado: 'mantenimiento', motivo: 'Revisión' })).status, 200)
+    assert.equal((await request('GET', `/productos?q=${p.producto.modelo}`, undefined, null)).datos.meta.total, 1)
+    assert.equal((await request('GET', `/productos?q=${p.producto.modelo}&disponibilidad=libres`, undefined, null)).datos.meta.total, 0)
+  })
+
+  test('HU2 un producto eliminado desaparece de ficha, catálogo, inventario, condiciones y solicitudes', async () => {
+    const p = await crear(2)
+    assert.equal((await request('GET', `/productos/${p.producto.id}/condiciones`, undefined, null)).status, 200)
+    assert.equal((await request('DELETE', `/productos/${p.producto.id}`)).status, 200)
+    assert.equal((await request('GET', `/productos/${p.producto.id}`, undefined, null)).status, 404)
+    assert.equal((await request('GET', `/productos/${p.producto.id}/condiciones`, undefined, null)).status, 404)
+    assert.equal((await request('GET', `/productos?q=${p.producto.modelo}`, undefined, null)).datos.meta.total, 0)
+    assert.equal((await request('GET', `/productos/inventario?q=${p.producto.modelo}`)).datos.meta.total, 0)
+    assert.equal((await request('GET', `/productos/inventario?q=${p.unidades[0].codigo}`)).datos.meta.total, 0)
+    const hoy = hoyEnLima()
+    const sol = await request('POST', '/prestamos', { productoId: p.producto.id, fechaInicio: hoy, fechaDevolucion: hoy, curso: 'Circuitos', motivo: 'Práctica de laboratorio de mediciones' }, 'estudiante')
+    assert.equal(sol.status, 404, JSON.stringify(sol.datos))
+    // La marca y modelo quedan libres para un producto nuevo.
+    const nuevo = await request('POST', '/productos', { nombre: 'Reemplazo', marca: 'QA', modelo: p.producto.modelo, categoria: 'medicion' })
+    assert.equal(nuevo.status, 201, JSON.stringify(nuevo.datos))
   })
 
 }

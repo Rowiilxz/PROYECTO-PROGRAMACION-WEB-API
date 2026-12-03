@@ -18,7 +18,60 @@ Para generar tu secreto local: `node -e "console.log(require('crypto').randomByt
 
 **Antes de desplegar HU2, el responsable de la base debe ejecutar `npm run migrate:hu2` con las variables privadas del entorno correspondiente.** No se ejecutó contra Neon. La migración agrega columnas y el estado `de_baja`, amplía la longitud de imagen y crea un índice único normalizado de marca/modelo. Es repetible y conserva los registros. Si hay marcas/modelos duplicados previos, debe resolverlos el responsable: la migración falla en vez de borrarlos.
 
-El arranque y seed originales siguen utilizando `sync({ alter: true })`; no deben emplearse como sustituto de una revisión de esquema en producción. La migración HU2 no usa `force`, `DROP` ni `TRUNCATE`.
+La migración HU2 no usa `force`, `DROP` ni `TRUNCATE`. El seed sigue usando `sync({ alter: true })`: no lo ejecutes contra la base de producción sin respaldo.
+
+### Variables de entorno
+
+| Variable | Obligatoria | Uso |
+|---|---|---|
+| `DATABASE_URL` | sí | Cadena de conexión PostgreSQL (Neon en la nube, local en desarrollo). |
+| `JWT_SECRET` | sí | Secreto para firmar tokens. Uno distinto por entorno; nunca en el repositorio. |
+| `DATABASE_SSL` | no | SSL activo salvo `false` (solo para PostgreSQL local sin TLS). |
+| `PORT` | no | Puerto (3000 por defecto; Render lo asigna solo). |
+| `NODE_ENV` | no | `production` en Render. `development` en local habilita el código de recuperación visible (`codigoDesarrollo`). |
+| `CORS_ORIGINS` | en producción | Orígenes del front separados por comas, p. ej. `https://mi-front.vercel.app,http://localhost:5173`. Admite `https://*.vercel.app` para vistas previas. Sin definir solo se aceptan `localhost`/`127.0.0.1` en los puertos 5173 y 4173 de Vite. |
+| `DB_SYNC_ALTER` | no | `true`/`false`: si el arranque ejecuta `sync({ alter: true })`. Sin definir: activo en desarrollo y **apagado con `NODE_ENV=production`** (en producción el esquema se actualiza con `npm run migrate:hu4`, que incluye HU1 y HU2). |
+
+### Despliegue en Render
+
+- Build Command: `npm ci` · Start Command: `npm start` · Node 22 o posterior (`engines` en `package.json`).
+- Variables: `DATABASE_URL`, `JWT_SECRET`, `NODE_ENV=production`, `CORS_ORIGINS` con el dominio de Vercel (y `DATABASE_SSL=true` u omitida).
+- Antes del primer despliegue con HU1–HU4: respaldo de la base y `npm run migrate:hu4` con la `DATABASE_URL` de producción.
+- Si la base no responde al iniciar, el proceso termina con código 1 (el despliegue falla en vez de quedar sin puerto). `GET /health` responde `{ "db": "conectada" }` o 503 `{ "db": "error" }`, sin detalles internos.
+- Rutas inexistentes responden 404 en JSON y cualquier error, incluido un JSON malformado (400), responde `{ success: false, message }`.
+
+## HU1 Registro de cuentas
+
+`POST /auth/registro` valida lo mismo que `RegisterPage.jsx` y `RegistroEncargado.jsx` del front. Acepta los nombres de campo del front (`nombres`, `contrasena`, `confirmar`/`confirmarContrasena`) o los del API (`nombre`, `password`).
+
+| Rol | Correo | Campos obligatorios | Estado inicial |
+|---|---|---|---|
+| `estudiante` | `@aloe.ulima.edu.pe` | nombres, apellidos, `carrera` (Ingeniería Civil, Electrónica, Industrial o de Sistemas), `ciclo` 1–10 | `activo` |
+| `encargado` | `@ulima.edu.pe` | nombres, apellidos, `almacen` (Almacén H-102, Almacén N-005, Laboratorio de Electrónica H-210), `anexo` de 4 dígitos | `pendiente` (login 403 hasta aprobarlo) |
+| `profesor` | `@ulima.edu.pe` | nombres, apellidos | `activo` (sin pantalla en el front; se conserva por compatibilidad) |
+
+- Contraseña: mínimo 8 caracteres, una mayúscula y un número (máximo 72 bytes, límite de bcrypt).
+- El correo se guarda en minúsculas y se compara sin distinguir mayúsculas: un correo repetido da **409** con `errores.correo`.
+- Errores de validación: **400** `{ success:false, message, errores: { campo: mensaje } }`.
+- Las respuestas de registro, login y perfil incluyen `apellidos`, `carrera`, `ciclo`, `celular`, `almacen` y `anexo` (`null` si no aplican) y nunca la contraseña.
+- Las columnas nuevas son opcionales en la tabla: las cuentas creadas antes de HU1 siguen iniciando sesión. El login no aplica reglas de formato.
+
+### Cuenta (HU1)
+
+| Ruta | Qué hace | Errores |
+|---|---|---|
+| `GET /auth/perfil` | Datos de la propia cuenta (vista pública) | 401 sin token |
+| `PUT /auth/perfil` | Edición parcial. Todos: `nombres` (o `nombre`), `apellidos`, `correo` (dominio del rol). Estudiante: `carrera`, `ciclo`, `celular` (9 dígitos empezando en 9; `""` lo borra). Encargado: `almacen`, `anexo` | 400 campo inválido, ajeno al rol (`rol`, `estado`, `password`, `almacen` para estudiante…) o cuerpo vacío; **409** correo de otra cuenta |
+| `PUT /auth/password` | `{ actual, nueva, confirmar? }`; `nueva` cumple las reglas de registro y es distinta de `actual` | 400 con `errores.actual` / `errores.nueva` / `errores.confirmar` |
+| `PUT /usuarios/:id/aprobar` | (encargado) Activa a un encargado **pendiente** | 400 id no entero positivo, 404 no existe, **409** no es encargado o ya está activo |
+| `POST /auth/recuperar` | `{ correo }` (`@aloe.ulima.edu.pe` o `@ulima.edu.pe`). Genera un código de 6 dígitos válido 15 min. Responde igual exista o no la cuenta | 400 correo no institucional |
+| `POST /auth/recuperar/confirmar` | `{ correo, codigo, nueva, confirmar? }` cambia la contraseña y anula el código | 400 código inválido, usado, vencido o tras 5 intentos fallidos |
+
+**Recuperación sin correo real:** el código **solo** viaja en la respuesta (`codigoDesarrollo`) cuando `NODE_ENV=development`; en cualquier otro entorno no se devuelve y, al no haber envío de correo, la recuperación no puede completarse. Para probarla en local agrega `NODE_ENV=development` a tu `.env` (no al `.env.example`). En la base solo se guarda el hash SHA-256 del código.
+
+Las respuestas de cuenta (registro, login, perfil, aprobar) nunca incluyen `password`, `deudaPendiente` ni las columnas `recuperacion*`. `GET /usuarios` (solo encargado) excluye `password` y `recuperacion*`.
+
+Migración aditiva e idempotente: `npm run migrate:hu1` (también se ejecuta dentro de `migrate:hu2` y `migrate:hu4`). Pruebas: `HU1_TEST_DATABASE_URL=<base local *_test> npm run test:hu1`; sin esa variable, la parte de integración se omite.
 
 ## Rutas HU2
 
@@ -57,6 +110,17 @@ Unidad nueva requiere codigo y ubicacion, admite observaciones. En el alta anida
 
 Se conserva la nomenclatura del API: `disponible`, `prestado`, `mantenimiento`, `de_baja`.
 
+Correspondencia con las etiquetas del front (`Inventario.jsx`, `FichaPublica.jsx`). El API **no** acepta las etiquetas (400): el front debe traducirlas.
+
+| Front | API | Cuenta en `activas` | Cuenta en `libres` (contador de disponibles) |
+|---|---|---|---|
+| Disponible | `disponible` | sí | sí |
+| Prestada | `prestado` | sí | no |
+| Mantenimiento | `mantenimiento` | sí | no |
+| De baja | `de_baja` | no | no |
+
+`total` cuenta todas las unidades. Una unidad aprobada pero aún no entregada sigue en `disponible` (igual que en el front, que la marca Prestada al entregar); la disponibilidad por fechas la controla HU4. El catálogo público muestra productos con al menos una unidad activa; `disponibilidad=libres` exige al menos una libre. Un producto eliminado responde 404 en ficha y condiciones, desaparece del catálogo y del inventario y no admite solicitudes.
+
 - Disponible pasa a mantenimiento o de_baja.
 - Mantenimiento pasa a disponible o de_baja.
 - Prestado se administra por el flujo de préstamos, no mediante cambio manual.
@@ -67,6 +131,24 @@ Cada transición manual registra motivo, estado anterior, estado nuevo y fecha e
 Las escrituras HU2 usan transacciones, bloquean primero el producto y después sus unidades. **HU4 utiliza ya ese mismo orden de bloqueo. HU5 deberá conservarlo al implementar daños, penalidades y renovación.** Solo se mantiene una devolución básica transaccional para compatibilidad con la ruta anterior. No existe tabla de reservas en este API: la protección de compromisos utiliza los registros `prestamos` pendientes/activos disponibles actualmente, no datos del localStorage del frontend.
 
 Errores: 400 validación, 401 sin sesión, 403 rol incorrecto, 404 inexistente, 409 duplicado/compromiso/transición incompatible y 500 error interno. Las validaciones de formulario incluyen `errores` por campo cuando corresponde. No se devuelven consultas ni cadenas de conexión.
+
+## HU3 Catálogo y solicitudes
+
+**Catálogo** `GET /productos` (público): `q`, `categoria` (lista separada por comas), `disponibilidad` (`todas` | `libres`), **`duracion`** (`7` | `15` | `sin-limite`, por defecto `sin-limite`), `orden` (`disponibles` | `az` | `za` | `categoria`), `page`, `limit` (8 por defecto, máx. 50). Respuesta `{ data, meta }`; cada producto trae `total`, `activas` y `libres`. `duracion=7` deja solo productos con `duracionMax` de hasta 7 días: los que no tienen límite (`null`) quedan fuera, igual que en `Catalogo.jsx`. Otro valor da 400.
+
+**Solicitud** `POST /prestamos`: además de producto y fechas, `curso` (texto obligatorio, máx. 200; el front envía uno de su lista) y `motivo` (mínimo 20 caracteres sin contar espacios de los extremos, máx. 2000). Se guardan sin espacios sobrantes.
+
+**Mis solicitudes** `GET /prestamos` (el estudiante ve solo las suyas; el encargado, todas), más recientes primero:
+
+| Parámetros | Respuesta |
+|---|---|
+| ninguno | arreglo (forma original) |
+| `estado` | arreglo filtrado |
+| `page` y/o `limit` (10 por defecto, máx. 50), con o sin `estado` | `{ data, meta: { total, page, limit, totalPages }, contadores: { pendiente, aprobado, activo, rechazado, devuelto } }` |
+
+Estados del API frente a las pestañas del front: Enviada = `pendiente`, Aprobada = `aprobado`, Entregada = `activo`, Devuelta = `devuelto`, Rechazada = `rechazado`. Cada solicitud trae `motivoRechazo` / `motivoAprobacion` y la unidad asignada. Retirar (`DELETE /prestamos/:id/retirar`) solo mientras está `pendiente`. Parámetros desconocidos o valores fuera de rango dan 400.
+
+Pruebas: `HU3_TEST_DATABASE_URL=<base local *_test> npm run test:hu3`.
 
 ## Pruebas
 
@@ -246,7 +328,7 @@ Campos no previstos en el body (por ejemplo, `motivoRechazo` al aprobar) respond
 
 ### Validaciones al solicitar (`POST /prestamos`)
 
-1. 400: falta `productoId`/`equipoId` o `fechaInicio`; un id no es entero positivo (el mensaje nombra el campo); fechas inválidas, en el pasado o por encima de `duracionMax`.
+1. 400: falta `productoId`/`equipoId` o `fechaInicio`; falta `curso` o el `motivo` tiene menos de 20 caracteres (HU3, `errores.curso` / `errores.motivo`; se valida antes de buscar el producto); un id no es entero positivo (el mensaje nombra el campo); fechas inválidas, en el pasado o por encima de `duracionMax`.
 2. 404: el producto o el equipo no existe.
 3. 409: la cuenta del solicitante no está activa o tiene `deudaPendiente` distinta de 0.
 4. 409: no hay ninguna unidad libre en **todo** el rango pedido. Se usa el mismo cálculo que la aprobación (`unidadesDisponibles`): cuentan como compromisos los préstamos aprobados y activos, y un activo vencido sigue ocupando su unidad. Una solicitud pendiente no reserva unidades.

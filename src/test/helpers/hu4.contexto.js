@@ -52,7 +52,7 @@ export async function prepararHu4() {
       for (let i = 0; i < (opciones.cantidad ?? 2); i++) unidades.push(await modelos.Equipo.create({ nombre: producto.nombre, codigo: `${marca}-${i}`, ubicacion: 'H-204', productoId: producto.id }))
       const desde = opciones.desde || hoy
       const hasta = opciones.hasta || sumar(desde, 2)
-      const r = await request('POST', '/prestamos', { productoId: producto.id, fechaInicio: desde, fechaDevolucion: hasta, curso: 'Circuitos', motivo: `Prueba ${marca}` }, usuario)
+      const r = await request('POST', '/prestamos', { productoId: producto.id, fechaInicio: desde, fechaDevolucion: hasta, curso: 'Circuitos', motivo: `Práctica de laboratorio ${marca}` }, usuario)
       assert.equal(r.status, 201, JSON.stringify(r.datos))
       return { usuario, producto, unidades, prestamo: r.datos }
     }

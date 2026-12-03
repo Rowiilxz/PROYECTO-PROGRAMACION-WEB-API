@@ -10,7 +10,7 @@ POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
-  "correo": "encargado@demo.com",
+  "correo": "encargado.demo@ulima.edu.pe",
   "password": "Demo1234"
 }
 
@@ -20,7 +20,7 @@ POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
-  "correo": "profesor@demo.com",
+  "correo": "profesor.demo@ulima.edu.pe",
   "password": "Demo1234"
 }
 
@@ -29,10 +29,13 @@ POST {{baseUrl}}/auth/registro
 Content-Type: application/json
 
 {
-  "nombre": "Encargado Nuevo",
-  "correo": "encargado2@demo.com",
+  "nombres": "Encargado",
+  "apellidos": "Nuevo",
+  "correo": "encargado2.demo@ulima.edu.pe",
   "password": "Demo1234",
-  "rol": "encargado"
+  "rol": "encargado",
+  "almacen": "Almacén N-005",
+  "anexo": "2305"
 }
 
 ### 4. Listar usuarios (200, sin contraseñas)
@@ -48,7 +51,7 @@ POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
-  "correo": "encargado2@demo.com",
+  "correo": "encargado2.demo@ulima.edu.pe",
   "password": "Demo1234"
 }
 
@@ -77,4 +80,12 @@ Authorization: Bearer {{tokenEncargado}}
 
 ### 13. Eliminar un usuario que no existe (404)
 DELETE {{baseUrl}}/usuarios/9999
+Authorization: Bearer {{tokenEncargado}}
+
+### HU1-9. Aprobar con id no numérico (400)
+PUT {{baseUrl}}/usuarios/abc/aprobar
+Authorization: Bearer {{tokenEncargado}}
+
+### HU1-10. Aprobar otra vez al mismo encargado, ya activo (409)
+PUT {{baseUrl}}/usuarios/{{usuarioId}}/aprobar
 Authorization: Bearer {{tokenEncargado}}

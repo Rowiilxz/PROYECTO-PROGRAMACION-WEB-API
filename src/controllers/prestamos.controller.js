@@ -1,5 +1,5 @@
 import * as hu4 from './aprobaciones.controller.js'
-import { objetoPrestamo, ErrorPrestamo, idDeCampo } from '../utils/prestamos.validation.js'
+import { objetoPrestamo, ErrorPrestamo, idDeCampo, validarDatosSolicitud, validarFiltrosMisSolicitudes } from '../utils/prestamos.validation.js'
 import { retirarPendiente, exigirSolicitanteHabilitado, unidadesLibresParaSolicitud } from '../repositories/aprobaciones.repository.js'
 import { validarId } from '../utils/prestamos.validation.js'
 import { responderErrorPrestamo } from '../utils/prestamos.response.js'
@@ -8,17 +8,16 @@ import equiposRepository from '../repositories/equipos.repository.js'
 import productosRepository from '../repositories/productos.repository.js'
 import { validarFechasPrestamo } from '../utils/validarFechas.js'
 
-const textoOpcional = (valor) => (valor === undefined || valor === null ? null : String(valor).trim() || null)
-
-// El encargado ve todos los préstamos; los demás, solo los suyos
+// El encargado ve todos los préstamos; los demás, solo los suyos ("Mis solicitudes", HU3).
+// Sin parámetros: lista completa (forma previa). ?estado= filtra y sigue devolviendo una lista.
+// Con ?page= o ?limit=: { data, meta, contadores } paginado.
 const findAll = async (req, res) => {
-  const lista =
-    req.usuario.rol === 'encargado'
-      ? await repository.findAll()
-      : await repository.findByUsuario(req.usuario.id)
-
-  if (!lista) return res.status(500).json({ success: false, message: 'Error al listar.' })
-  return res.json(lista)
+  try {
+    const filtros = validarFiltrosMisSolicitudes(req.query)
+    const usuarioId = req.usuario.rol === 'encargado' ? undefined : req.usuario.id
+    if (!filtros.paginado) return res.json(await repository.listar({ usuarioId, estado: filtros.estado }))
+    return res.json(await repository.listarPaginado({ usuarioId, ...filtros }))
+  } catch (error) { return responderErrorPrestamo(res, error) }
 }
 
 const findOne = async (req, res) => {
@@ -43,6 +42,8 @@ const create = async (req, res) => {
     // 400: ids con formato inválido (antes de consultar la base)
     const idEquipo = enviado(equipoId) ? idDeCampo(equipoId, 'equipoId') : null
     const idProducto = !idEquipo && enviado(productoId) ? idDeCampo(productoId, 'productoId') : null
+    // 400: curso obligatorio y motivo de al menos 20 caracteres (como el formulario del front)
+    const datosSolicitud = validarDatosSolicitud({ curso, motivo })
 
     let equipo = null
     let producto = null
@@ -75,8 +76,7 @@ const create = async (req, res) => {
       productoId: producto ? producto.id : null,
       fechaInicio,
       fechaDevolucion,
-      curso: textoOpcional(curso),
-      motivo: textoOpcional(motivo),
+      ...datosSolicitud,
     })
 
     if (!prestamo) throw new ErrorPrestamo(400, 'No se pudo crear.')

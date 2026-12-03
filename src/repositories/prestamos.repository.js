@@ -36,4 +36,24 @@ repository.findByUsuario = async (usuarioId) => {
   }
 }
 
+const ORDEN = [['createdAt', 'DESC'], ['id', 'DESC']]
+const ESTADOS_PRESTAMO = ['pendiente', 'aprobado', 'activo', 'rechazado', 'devuelto']
+const condiciones = ({ usuarioId, estado }) => ({
+  ...(usuarioId !== undefined ? { usuarioId } : {}),
+  ...(estado && estado !== 'todos' ? { estado } : {}),
+})
+
+// Lista sin paginar (forma de respuesta original), opcionalmente filtrada por estado.
+repository.listar = async ({ usuarioId, estado }) =>
+  Prestamo.findAll({ where: condiciones({ usuarioId, estado }), include: incluir, order: ORDEN })
+
+// Paginada con contadores por estado del mismo solicitante (pestañas de "Mis solicitudes").
+repository.listarPaginado = async ({ usuarioId, estado, page, limit }) => {
+  const { rows, count } = await Prestamo.findAndCountAll({ where: condiciones({ usuarioId, estado }), include: incluir,
+    order: ORDEN, limit, offset: (page - 1) * limit, distinct: true })
+  const contadores = {}
+  for (const e of ESTADOS_PRESTAMO) contadores[e] = await Prestamo.count({ where: condiciones({ usuarioId, estado: e }) })
+  return { data: rows, meta: { total: count, page, limit, totalPages: Math.max(1, Math.ceil(count / limit)) }, contadores }
+}
+
 export default repository

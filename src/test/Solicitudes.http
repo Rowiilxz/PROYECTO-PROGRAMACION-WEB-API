@@ -55,7 +55,9 @@ Content-Type: application/json
 {
   "productoId": 4,
   "fechaInicio": "{{$datetime "YYYY-MM-DD" 1 d}}",
-  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 12 d}}"
+  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 12 d}}",
+  "curso": "IN324 Laboratorio de Circuitos Electrónicos",
+  "motivo": "Práctica de laboratorio del curso"
 }
 
 ### 7. Fecha de inicio en el pasado (400)
@@ -66,7 +68,9 @@ Content-Type: application/json
 {
   "productoId": 4,
   "fechaInicio": "2020-01-01",
-  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 3 d}}"
+  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 3 d}}",
+  "curso": "IN324 Laboratorio de Circuitos Electrónicos",
+  "motivo": "Práctica de laboratorio del curso"
 }
 
 ### 8. Devolución antes del inicio (400)
@@ -77,7 +81,9 @@ Content-Type: application/json
 {
   "productoId": 4,
   "fechaInicio": "{{$datetime "YYYY-MM-DD" 5 d}}",
-  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 2 d}}"
+  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 2 d}}",
+  "curso": "IN324 Laboratorio de Circuitos Electrónicos",
+  "motivo": "Práctica de laboratorio del curso"
 }
 
 ### 9. Sin fecha de devolución (400)
@@ -87,10 +93,12 @@ Content-Type: application/json
 
 {
   "productoId": 4,
-  "fechaInicio": "{{$datetime "YYYY-MM-DD" 1 d}}"
+  "fechaInicio": "{{$datetime "YYYY-MM-DD" 1 d}}",
+  "curso": "IN324 Laboratorio de Circuitos Electrónicos",
+  "motivo": "Práctica de laboratorio del curso"
 }
 
-### 10. Producto sin unidades libres (409) - la Laptop Dell tiene 0 libres
+### 10. Producto sin unidades libres en el rango (409 solo si todas sus unidades están comprometidas o fuera de servicio; con el seed actual la Laptop Dell tiene libres y responde 201)
 POST {{baseUrl}}/prestamos
 Authorization: Bearer {{tokenEstudiante}}
 Content-Type: application/json
@@ -98,7 +106,9 @@ Content-Type: application/json
 {
   "productoId": 10,
   "fechaInicio": "{{$datetime "YYYY-MM-DD" 1 d}}",
-  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 3 d}}"
+  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 3 d}}",
+  "curso": "IN324 Laboratorio de Circuitos Electrónicos",
+  "motivo": "Práctica de laboratorio del curso"
 }
 
 ### 11. Producto que no existe (404)
@@ -109,7 +119,9 @@ Content-Type: application/json
 {
   "productoId": 9999,
   "fechaInicio": "{{$datetime "YYYY-MM-DD" 1 d}}",
-  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 3 d}}"
+  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 3 d}}",
+  "curso": "IN324 Laboratorio de Circuitos Electrónicos",
+  "motivo": "Práctica de laboratorio del curso"
 }
 
 ### 12. El encargado intenta retirar una solicitud (403) - solo la retira quien la creó
@@ -189,7 +201,9 @@ Content-Type: application/json
 {
   "productoId": 4,
   "fechaInicio": "{{$datetime "YYYY-MM-DD" 1 d}}",
-  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 3 d}}"
+  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 3 d}}",
+  "curso": "IN324 Laboratorio de Circuitos Electrónicos",
+  "motivo": "Práctica de laboratorio del curso"
 }
 
 ### 22. El encargado rechaza con motivo (200) - se guarda motivoRechazo
@@ -205,3 +219,37 @@ Content-Type: application/json
 ### 23. Ver la solicitud rechazada (200) - trae motivoRechazo
 GET {{baseUrl}}/prestamos/{{crear3.response.body.$.id}}
 Authorization: Bearer {{tokenEstudiante}}
+
+### HU3-1. Solicitud sin curso y con motivo corto (400, errores.curso y errores.motivo)
+POST {{baseUrl}}/prestamos
+Authorization: Bearer {{tokenEstudiante}}
+Content-Type: application/json
+
+{
+  "productoId": 4,
+  "fechaInicio": "{{$datetime "YYYY-MM-DD" 1 d}}",
+  "fechaDevolucion": "{{$datetime "YYYY-MM-DD" 3 d}}",
+  "motivo": "Muy corto"
+}
+
+### HU3-2. Mis solicitudes: lista completa (200, misma forma que antes: arreglo)
+GET {{baseUrl}}/prestamos
+Authorization: Bearer {{tokenEstudiante}}
+
+### HU3-3. Mis solicitudes filtradas por estado (200, arreglo; pendiente|aprobado|activo|devuelto|rechazado)
+GET {{baseUrl}}/prestamos?estado=rechazado
+Authorization: Bearer {{tokenEstudiante}}
+
+### HU3-4. Mis solicitudes paginadas (200, { data, meta, contadores })
+GET {{baseUrl}}/prestamos?page=1&limit=5
+Authorization: Bearer {{tokenEstudiante}}
+
+### HU3-5. Estado con la etiqueta del front (400): usar el valor del API
+GET {{baseUrl}}/prestamos?estado=Enviada
+Authorization: Bearer {{tokenEstudiante}}
+
+### HU3-6. Catálogo con duración máxima de hasta 7 días (200)
+GET {{baseUrl}}/productos?duracion=7&disponibilidad=libres&orden=az
+
+### HU3-7. Duración no admitida (400): usa 7, 15 o sin-limite
+GET {{baseUrl}}/productos?duracion=10

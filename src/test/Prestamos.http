@@ -34,7 +34,9 @@ Content-Type: application/json
 {
   "equipoId": {{equipoId}},
   "fechaInicio": "2026-12-01T09:00:00.000Z",
-  "fechaDevolucion": "2026-12-01T17:00:00.000Z"
+  "fechaDevolucion": "2026-12-01T17:00:00.000Z",
+  "curso": "IN324 Laboratorio de Circuitos Electrónicos",
+  "motivo": "Práctica de laboratorio del curso"
 }
 
 ### 4. Estudiante ve SOLO sus préstamos (200)
@@ -101,7 +103,9 @@ Content-Type: application/json
 
 {
   "equipoId": {{equipoId}},
-  "fechaInicio": "2026-12-01T09:00:00.000Z"
+  "fechaInicio": "2026-12-01T09:00:00.000Z",
+  "curso": "IN324 Laboratorio de Circuitos Electrónicos",
+  "motivo": "Práctica de laboratorio del curso"
 }
 
 ### 13. Estudiante intenta eliminar (403)
@@ -117,7 +121,9 @@ Authorization: Bearer {{tokenEstudiante}}
 Content-Type: application/json
 
 {
-  "fechaInicio": "2026-12-01T09:00:00.000Z"
+  "fechaInicio": "2026-12-01T09:00:00.000Z",
+  "curso": "IN324 Laboratorio de Circuitos Electrónicos",
+  "motivo": "Práctica de laboratorio del curso"
 }
 
 ### 16. Equipo que no existe (404)
@@ -127,7 +133,9 @@ Content-Type: application/json
 
 {
   "equipoId": 9999,
-  "fechaInicio": "2026-12-01T09:00:00.000Z"
+  "fechaInicio": "2026-12-01T09:00:00.000Z",
+  "curso": "IN324 Laboratorio de Circuitos Electrónicos",
+  "motivo": "Práctica de laboratorio del curso"
 }
 
 ### 17. Estado inválido (400)
@@ -170,7 +178,9 @@ Content-Type: application/json
 {
   "productoId": "abc",
   "fechaInicio": "2026-12-03",
-  "fechaDevolucion": "2026-12-05"
+  "fechaDevolucion": "2026-12-05",
+  "curso": "IN324 Laboratorio de Circuitos Electrónicos",
+  "motivo": "Práctica de laboratorio del curso"
 }
 
 ### H4-3. Solicitante con deuda o sin unidades libres en el rango (409)
@@ -182,7 +192,9 @@ Content-Type: application/json
 {
   "productoId": {{productoId}},
   "fechaInicio": "2026-12-03",
-  "fechaDevolucion": "2026-12-05"
+  "fechaDevolucion": "2026-12-05",
+  "curso": "IN324 Laboratorio de Circuitos Electrónicos",
+  "motivo": "Práctica de laboratorio del curso"
 }
 
 ### H4-4. Unidades disponibles para la solicitud (200)

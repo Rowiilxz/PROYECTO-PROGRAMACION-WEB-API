@@ -10,7 +10,10 @@ const aEntero = (valor, defecto, min, max) => {
   return Math.min(Math.max(numero, min), max)
 }
 
-// GET /productos?q=&categoria=robotica,redes&disponibilidad=libres&orden=az&page=1&limit=8
+// HU3: valores del filtro "Duración máxima" del catálogo del front.
+export const DURACIONES = ['7', '15', 'sin-limite']
+
+// GET /productos?q=&categoria=robotica,redes&disponibilidad=libres&duracion=7&orden=az&page=1&limit=8
 const findAll = async (req, res) => {
   try {
     const orden = req.query.orden ?? 'disponibles'
@@ -28,6 +31,10 @@ const findAll = async (req, res) => {
         .json({ success: false, message: 'disponibilidad debe ser "todas" o "libres".' })
     }
 
+    // duracion=7|15: solo productos con límite de hasta N días (los "sin límite" quedan fuera, como en el front).
+    const duracion = req.query.duracion ?? 'sin-limite'
+    if (!DURACIONES.includes(duracion)) throw new ErrorInventario(400, `duracion debe ser: ${DURACIONES.join(', ')}.`)
+
     const categorias = String(req.query.categoria ?? '').split(',').map((c) => c.trim()).filter(Boolean)
     if (categorias.some((c) => !CATEGORIAS.includes(c))) throw new ErrorInventario(400, 'Categoría inválida.')
     if (req.query.estado && !ESTADOS.includes(req.query.estado)) throw new ErrorInventario(400, 'Estado de unidad inválido.')
@@ -40,6 +47,7 @@ const findAll = async (req, res) => {
         .map((c) => c.trim())
         .filter(Boolean),
       disponibilidad,
+      duracionHasta: duracion === 'sin-limite' ? undefined : Number(duracion),
       orden,
       page: aEntero(req.query.page, 1, 1, 100000),
       limit: aEntero(req.query.limit, 8, 1, 50),

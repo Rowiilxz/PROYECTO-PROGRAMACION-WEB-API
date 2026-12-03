@@ -2,6 +2,8 @@
 // Salen de src/data/Producto.js del front. Cada producto genera una unidad
 // por cada elemento de "estados"; el código de la unidad es
 // INV-<prefijo>-<inicio + posición, con 4 dígitos>.
+// Las unidades solo se siembran como 'disponible' o 'mantenimiento': 'prestado' exige un préstamo
+// entregado (HU4); sin él la unidad quedaría bloqueada (no admite cambio manual ni devolución).
 // duracionMax: días máximos de préstamo (null = sin límite).
 
 export const PRODUCTOS = [
@@ -31,7 +33,7 @@ export const PRODUCTOS = [
     // Unidades físicas: códigos INV-DOB-0020 en adelante
     prefijo: 'DOB',
     inicio: 20,
-    estados: ['disponible', 'disponible', 'prestado']
+    estados: ['disponible', 'disponible', 'disponible']
   },
   {
     codigo: 'INV-0003',
@@ -45,7 +47,7 @@ export const PRODUCTOS = [
     // Unidades físicas: códigos INV-RPI-0030 en adelante
     prefijo: 'RPI',
     inicio: 30,
-    estados: ['disponible', 'disponible', 'disponible', 'disponible', 'prestado']
+    estados: ['disponible', 'disponible', 'disponible', 'disponible', 'disponible']
   },
   {
     codigo: 'INV-0004',
@@ -59,7 +61,7 @@ export const PRODUCTOS = [
     // Unidades físicas: códigos INV-OSC-0042 en adelante
     prefijo: 'OSC',
     inicio: 42,
-    estados: ['disponible', 'disponible', 'prestado', 'mantenimiento', 'disponible']
+    estados: ['disponible', 'disponible', 'disponible', 'mantenimiento', 'disponible']
   },
   {
     codigo: 'INV-0005',
@@ -73,7 +75,7 @@ export const PRODUCTOS = [
     // Unidades físicas: códigos INV-CAM-0050 en adelante
     prefijo: 'CAM',
     inicio: 50,
-    estados: ['disponible', 'disponible', 'prestado', 'mantenimiento']
+    estados: ['disponible', 'disponible', 'disponible', 'mantenimiento']
   },
   {
     codigo: 'INV-0006',
@@ -87,7 +89,7 @@ export const PRODUCTOS = [
     // Unidades físicas: códigos INV-TAB-0060 en adelante
     prefijo: 'TAB',
     inicio: 60,
-    estados: ['disponible', 'prestado', 'mantenimiento']
+    estados: ['disponible', 'disponible', 'mantenimiento']
   },
   {
     codigo: 'INV-0007',
@@ -101,7 +103,7 @@ export const PRODUCTOS = [
     // Unidades físicas: códigos INV-TRI-0070 en adelante
     prefijo: 'TRI',
     inicio: 70,
-    estados: ['disponible', 'disponible', 'disponible', 'disponible', 'prestado']
+    estados: ['disponible', 'disponible', 'disponible', 'disponible', 'disponible']
   },
   {
     codigo: 'INV-0008',
@@ -115,7 +117,7 @@ export const PRODUCTOS = [
     // Unidades físicas: códigos INV-FUE-0080 en adelante
     prefijo: 'FUE',
     inicio: 80,
-    estados: ['disponible', 'disponible', 'disponible', 'prestado']
+    estados: ['disponible', 'disponible', 'disponible', 'disponible']
   },
   {
     codigo: 'INV-0009',
@@ -129,7 +131,7 @@ export const PRODUCTOS = [
     // Unidades físicas: códigos INV-MUL-0090 en adelante
     prefijo: 'MUL',
     inicio: 90,
-    estados: ['disponible', 'disponible', 'disponible', 'disponible', 'disponible', 'disponible', 'disponible', 'disponible', 'prestado', 'mantenimiento']
+    estados: ['disponible', 'disponible', 'disponible', 'disponible', 'disponible', 'disponible', 'disponible', 'disponible', 'disponible', 'mantenimiento']
   },
   {
     codigo: 'INV-0010',
@@ -143,7 +145,7 @@ export const PRODUCTOS = [
     // Unidades físicas: códigos INV-LAP-0100 en adelante
     prefijo: 'LAP',
     inicio: 100,
-    estados: ['prestado', 'mantenimiento', 'prestado', 'mantenimiento', 'prestado', 'mantenimiento']
+    estados: ['disponible', 'mantenimiento', 'disponible', 'mantenimiento', 'disponible', 'mantenimiento']
   },
   {
     codigo: 'INV-0011',
@@ -157,7 +159,7 @@ export const PRODUCTOS = [
     // Unidades físicas: códigos INV-SWI-0110 en adelante
     prefijo: 'SWI',
     inicio: 110,
-    estados: ['disponible', 'disponible', 'prestado', 'mantenimiento']
+    estados: ['disponible', 'disponible', 'disponible', 'mantenimiento']
   },
   {
     codigo: 'INV-0012',
@@ -171,7 +173,7 @@ export const PRODUCTOS = [
     // Unidades físicas: códigos INV-ROU-0120 en adelante
     prefijo: 'ROU',
     inicio: 120,
-    estados: ['disponible', 'disponible', 'disponible', 'prestado', 'mantenimiento']
+    estados: ['disponible', 'disponible', 'disponible', 'disponible', 'mantenimiento']
   },
   {
     codigo: 'INV-0013',
@@ -185,7 +187,7 @@ export const PRODUCTOS = [
     // Unidades físicas: códigos INV-MIC-0130 en adelante
     prefijo: 'MIC',
     inicio: 130,
-    estados: ['disponible', 'disponible', 'disponible', 'disponible', 'disponible', 'prestado']
+    estados: ['disponible', 'disponible', 'disponible', 'disponible', 'disponible', 'disponible']
   },
   {
     codigo: 'INV-0014',
@@ -199,7 +201,7 @@ export const PRODUCTOS = [
     // Unidades físicas: códigos INV-OPT-0140 en adelante
     prefijo: 'OPT',
     inicio: 140,
-    estados: ['disponible', 'prestado']
+    estados: ['disponible', 'disponible']
   },
   {
     codigo: 'INV-0015',
@@ -213,7 +215,7 @@ export const PRODUCTOS = [
     // Unidades físicas: códigos INV-ANA-0150 en adelante
     prefijo: 'ANA',
     inicio: 150,
-    estados: ['prestado', 'mantenimiento']
+    estados: ['disponible', 'mantenimiento']
   },
   {
     codigo: 'INV-0016',
@@ -227,7 +229,7 @@ export const PRODUCTOS = [
     // Unidades físicas: códigos INV-NUC-0160 en adelante
     prefijo: 'NUC',
     inicio: 160,
-    estados: ['disponible', 'disponible', 'disponible', 'prestado']
+    estados: ['disponible', 'disponible', 'disponible', 'disponible']
   }
 ]
 

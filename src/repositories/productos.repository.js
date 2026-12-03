@@ -23,13 +23,14 @@ export const ORDENES = {
 
 // Lista con búsqueda, filtros, orden y paginación.
 // Igual que el catálogo del front, solo muestra productos que tienen unidades.
-async function findAll({ q, categorias, disponibilidad, orden, page, limit, inventario = false, estado }) {
+async function findAll({ q, categorias, disponibilidad, duracionHasta, orden, page, limit, inventario = false, estado }) {
   const condiciones = [{ eliminado: false }]
   if (!inventario) condiciones.push(sequelize.literal(`${ACTIVAS} > 0`))
   if (estado) condiciones.push(sequelize.literal(`EXISTS (SELECT 1 FROM equipos AS u WHERE u."productoId" = "producto".id AND u.estado = ${sequelize.escape(estado)})`))
 
   if (disponibilidad === 'libres') condiciones.push(sequelize.literal(`${LIBRES} > 0`))
   if (categorias.length > 0) condiciones.push({ categoria: { [Op.in]: categorias } })
+  if (duracionHasta !== undefined) condiciones.push({ duracionMax: { [Op.ne]: null, [Op.lte]: duracionHasta } })
 
   if (q) {
     // Se escapan % y _ para que se busquen como texto normal

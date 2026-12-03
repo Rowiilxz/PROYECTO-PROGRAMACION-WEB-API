@@ -99,3 +99,32 @@ export function fechaHora(valor, campo) {
   fechaDia(valor.slice(0,10), campo)
   return new Date(valor)
 }
+
+// HU3: datos de la solicitud alineados con FormularioSolicitud.jsx (curso elegido y motivo de al menos 20 caracteres).
+export const MIN_MOTIVO = 20
+export function validarDatosSolicitud({ curso, motivo }) {
+  const errores = {}
+  if (typeof curso !== 'string' || !curso.trim() || curso.trim().length > 200) errores.curso = 'Selecciona el curso asociado (máximo 200 caracteres).'
+  if (typeof motivo !== 'string' || motivo.trim().length < MIN_MOTIVO || motivo.trim().length > 2000) errores.motivo = `Escribe un motivo de al menos ${MIN_MOTIVO} caracteres (máximo 2000).`
+  if (Object.keys(errores).length) throw new ErrorPrestamo(400, 'Revisa los campos del formulario.', errores)
+  return { curso: curso.trim(), motivo: motivo.trim() }
+}
+
+// HU3 "Mis solicitudes": GET /prestamos?estado=&page=&limit=. Sin page/limit se responde la lista (forma previa).
+export function validarFiltrosMisSolicitudes(query) {
+  const permitidos = ['estado', 'page', 'limit']
+  if (Object.keys(query).some((k) => !permitidos.includes(k)) || Object.values(query).some((v) => typeof v !== 'string')) {
+    throw new ErrorPrestamo(400, `Filtros no admitidos. Usa: ${permitidos.join(', ')}.`)
+  }
+  const filtros = { estado: query.estado || 'todos', paginado: query.page !== undefined || query.limit !== undefined, page: 1, limit: 10 }
+  if (!['todos', 'pendiente', 'aprobado', 'activo', 'rechazado', 'devuelto'].includes(filtros.estado)) {
+    throw new ErrorPrestamo(400, 'Estado de préstamo inválido. Usa pendiente, aprobado, activo, devuelto o rechazado.')
+  }
+  for (const [campo, max] of [['page', 100000], ['limit', 50]]) {
+    if (query[campo] !== undefined) {
+      if (!/^[1-9]\d*$/.test(query[campo]) || Number(query[campo]) > max) throw new ErrorPrestamo(400, `${campo} fuera de rango.`)
+      filtros[campo] = Number(query[campo])
+    }
+  }
+  return filtros
+}

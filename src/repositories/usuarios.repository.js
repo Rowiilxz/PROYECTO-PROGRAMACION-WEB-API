@@ -1,5 +1,7 @@
 import { Usuario } from '../models/relaciones.js'
 import RepositoryBase from './RepositoryBase.js'
+import { where, fn, col } from 'sequelize'
+import { COLUMNAS_PRIVADAS } from '../utils/usuarios.validation.js'
 
 const repository = new RepositoryBase(Usuario)
 
@@ -7,7 +9,7 @@ const repository = new RepositoryBase(Usuario)
 repository.findAll = async () => {
   try {
     return await Usuario.findAll({
-      attributes: { exclude: ['password'] },
+      attributes: { exclude: COLUMNAS_PRIVADAS },
     })
   } catch (error) {
     console.log(error)
@@ -17,7 +19,9 @@ repository.findAll = async () => {
 
 repository.findByCorreo = async (correo) => {
   try {
-    return await Usuario.findOne({ where: { correo } })
+    if (typeof correo !== 'string' || !correo) return null
+    // Sin distinguir mayúsculas: "Ana@aloe…" y "ana@aloe…" son la misma cuenta.
+    return await Usuario.findOne({ where: where(fn('lower', col('correo')), correo.trim().toLowerCase()) })
   } catch (error) {
     console.log(error)
     return null

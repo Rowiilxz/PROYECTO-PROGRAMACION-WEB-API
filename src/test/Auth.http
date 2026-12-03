@@ -7,10 +7,13 @@ POST {{baseUrl}}/auth/registro
 Content-Type: application/json
 
 {
-  "nombre": "Estudiante Demo",
-  "correo": "estudiante@demo.com",
+  "nombres": "Estudiante",
+  "apellidos": "Demo",
+  "correo": "estudiante.demo@aloe.ulima.edu.pe",
   "password": "Demo1234",
-  "rol": "estudiante"
+  "rol": "estudiante",
+  "carrera": "Ingeniería de Sistemas",
+  "ciclo": 5
 }
 
 ### 2. Registrar profesor (201, estado activo)
@@ -18,8 +21,9 @@ POST {{baseUrl}}/auth/registro
 Content-Type: application/json
 
 {
-  "nombre": "Profesor Demo",
-  "correo": "profesor@demo.com",
+  "nombres": "Profesor",
+  "apellidos": "Demo",
+  "correo": "profesor.demo@ulima.edu.pe",
   "password": "Demo1234",
   "rol": "profesor"
 }
@@ -29,10 +33,13 @@ POST {{baseUrl}}/auth/registro
 Content-Type: application/json
 
 {
-  "nombre": "Encargado Demo",
-  "correo": "encargado@demo.com",
+  "nombres": "Encargado",
+  "apellidos": "Demo",
+  "correo": "encargado.demo@ulima.edu.pe",
   "password": "Demo1234",
-  "rol": "encargado"
+  "rol": "encargado",
+  "almacen": "Almacén H-102",
+  "anexo": "2304"
 }
 
 ### 4. Login estudiante (200 + token)
@@ -41,7 +48,7 @@ POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
-  "correo": "estudiante@demo.com",
+  "correo": "estudiante.demo@aloe.ulima.edu.pe",
   "password": "Demo1234"
 }
 
@@ -51,7 +58,7 @@ POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
-  "correo": "profesor@demo.com",
+  "correo": "profesor.demo@ulima.edu.pe",
   "password": "Demo1234"
 }
 
@@ -61,7 +68,7 @@ POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
-  "correo": "encargado@demo.com",
+  "correo": "encargado.demo@ulima.edu.pe",
   "password": "Demo1234"
 }
 
@@ -104,7 +111,7 @@ Content-Type: application/json
 
 {
   "nombre": "Profesor Repetido",
-  "correo": "profesor@demo.com",
+  "correo": "profesor.demo@ulima.edu.pe",
   "password": "Demo1234",
   "rol": "profesor"
 }
@@ -115,7 +122,7 @@ Content-Type: application/json
 
 {
   "nombre": "Alguien",
-  "correo": "alguien@demo.com",
+  "correo": "alguien.demo@aloe.ulima.edu.pe",
   "password": "Demo1234",
   "rol": "administrador"
 }
@@ -133,7 +140,7 @@ POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
-  "correo": "profesor@demo.com",
+  "correo": "profesor.demo@ulima.edu.pe",
   "password": "incorrecta"
 }
 
@@ -143,3 +150,93 @@ GET {{baseUrl}}/auth/perfil
 ### 16. Perfil con token falso (401)
 GET {{baseUrl}}/auth/perfil
 Authorization: Bearer token.falso.123
+
+### HU1-1. Estudiante con correo del personal (400, errores.correo)
+POST {{baseUrl}}/auth/registro
+Content-Type: application/json
+
+{
+  "nombres": "Ana",
+  "apellidos": "Pérez",
+  "correo": "ana@ulima.edu.pe",
+  "password": "Clave1234",
+  "rol": "estudiante",
+  "carrera": "Ingeniería Civil",
+  "ciclo": 3
+}
+
+### HU1-2. Encargado sin almacén asignado (400, errores.almacen)
+POST {{baseUrl}}/auth/registro
+Content-Type: application/json
+
+{
+  "nombres": "Luis",
+  "apellidos": "Rojas",
+  "correo": "lrojas@ulima.edu.pe",
+  "password": "Clave1234",
+  "rol": "encargado",
+  "anexo": "1234"
+}
+
+### HU1-3. Contraseña sin mayúscula ni número (400, errores.password)
+POST {{baseUrl}}/auth/registro
+Content-Type: application/json
+
+{
+  "nombres": "Ana",
+  "apellidos": "Pérez",
+  "correo": "ana.debil@aloe.ulima.edu.pe",
+  "password": "clavedebil",
+  "rol": "estudiante",
+  "carrera": "Ingeniería Civil",
+  "ciclo": 3
+}
+
+### HU1-4. Editar perfil de estudiante: celular y ciclo (200)
+# Usa el token de un estudiante (por ejemplo, el login 4).
+PUT {{baseUrl}}/auth/perfil
+Authorization: Bearer {{loginEstudiante.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "celular": "987654321",
+  "ciclo": 6
+}
+
+### HU1-5. Campo de otro rol en el perfil (400, errores.almacen)
+PUT {{baseUrl}}/auth/perfil
+Authorization: Bearer {{loginEstudiante.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "almacen": "Almacén H-102"
+}
+
+### HU1-6. Cambiar contraseña con una débil (400, errores.nueva)
+PUT {{baseUrl}}/auth/password
+Authorization: Bearer {{loginEstudiante.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "actual": "Demo1234",
+  "nueva": "debil"
+}
+
+### HU1-7. Recuperar contraseña: pedir código (200; codigoDesarrollo solo con NODE_ENV=development)
+# @name recuperar
+POST {{baseUrl}}/auth/recuperar
+Content-Type: application/json
+
+{
+  "correo": "estudiante.demo@aloe.ulima.edu.pe"
+}
+
+### HU1-8. Recuperar contraseña: confirmar con el código (200; 400 si es inválido o venció)
+POST {{baseUrl}}/auth/recuperar/confirmar
+Content-Type: application/json
+
+{
+  "correo": "estudiante.demo@aloe.ulima.edu.pe",
+  "codigo": "{{recuperar.response.body.$.codigoDesarrollo}}",
+  "nueva": "Demo1234"
+}

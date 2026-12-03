@@ -1,10 +1,13 @@
 import { pathToFileURL } from 'node:url'
 import sequelize from '../config/database.js'
 import '../models/relaciones.js'
+import { migrarUsuarios } from './hu1.js'
 
 // Aditiva e idempotente. Nunca usa force, DROP, TRUNCATE ni sync({ alter:true }).
 export async function migrarInventario() {
   await sequelize.sync()
+  // Las columnas HU1 de usuarios deben existir antes de que HU2/HU4 lean o creen usuarios.
+  await migrarUsuarios()
   // PostgreSQL debe confirmar el nuevo valor ENUM antes de utilizarlo.
   await sequelize.query(`ALTER TYPE "enum_equipos_estado" ADD VALUE IF NOT EXISTS 'de_baja'`)
   await sequelize.transaction(async (transaction) => {
