@@ -6,6 +6,7 @@ import equiposRouter from './src/routes/equipos.routes.js'
 import prestamosRouter from './src/routes/prestamos.routes.js'
 import productosRouter from './src/routes/productos.routes.js'
 import usuariosRouter from './src/routes/usuarios.routes.js'
+import catalogosRouter from './src/routes/catalogos.routes.js'
 import { verificarToken } from './src/middlewares/auth.js'
 import { opcionesCors } from './src/config/cors.js'
 
@@ -30,6 +31,8 @@ app.get('/health', async (req, res) => {
 // Público: registro y login
 app.use('/auth', authRouter)
 
+// Público: listas fijas (categorías, carreras, almacenes, cursos, motivos de rechazo y recojo)
+app.use('/catalogos', catalogosRouter)
 app.use('/productos', productosRouter)
 // Protegido: hace falta sesión (y luego cada ruta filtra por rol)
 app.use('/equipos', verificarToken, equiposRouter)

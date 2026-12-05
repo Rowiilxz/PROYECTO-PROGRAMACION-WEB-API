@@ -52,9 +52,12 @@ Para generar un secreto local: `node -e "console.log(require('crypto').randomByt
 | `src/repositories` | Consultas Sequelize, reglas de integridad y transacciones (`RepositoryBase.js` para el CRUD común) |
 | `src/models` | Modelos `Usuario`, `Producto`, `Equipo` y `Prestamo`, y sus asociaciones en `relaciones.js` |
 | `src/config` | Conexión (`database.js`), CORS y variables de entorno |
+| `src/data` | Listas fijas (`catalogos.js`): categorías, carreras, ciclos, almacenes, cursos, motivos de rechazo y lugar de recojo |
 | `src/utils` | Validaciones, disponibilidad por rango y constancia |
 | `src/migrations` | Evolución controlada del esquema (`hu1.js`, `hu2.js`, `hu4.js`) |
 | `src/test` | Pruebas automatizadas y ejemplos `.http` |
+
+`GET /catalogos` (público) devuelve esas listas fijas; el front las carga al iniciar y no las tiene escritas en su código. Las validaciones del API usan las mismas listas.
 
 **Producto** es el modelo del catálogo (nombre, marca, fotos, accesorios y condiciones) y **Equipo** es cada unidad física, con su código y ubicación.
 

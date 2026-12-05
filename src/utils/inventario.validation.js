@@ -1,4 +1,6 @@
-export const CATEGORIAS = ['robotica', 'medicion', 'audiovisual', 'computo', 'redes', 'fisica']
+import { CATEGORIAS as LISTA_CATEGORIAS } from '../data/catalogos.js'
+
+export const CATEGORIAS = LISTA_CATEGORIAS.map((c) => c.id)
 export const ESTADOS = ['disponible', 'prestado', 'mantenimiento', 'de_baja']
 
 export class ErrorInventario extends Error {

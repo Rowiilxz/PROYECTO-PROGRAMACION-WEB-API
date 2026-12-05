@@ -119,3 +119,18 @@ test('/health sin base responde 503 sin detalles internos', async () => {
   assert.deepEqual(JSON.parse(texto), { db: 'error' })
   for (const fuga of ['ECONNREFUSED', '127.0.0.1', 'inexistente', 'sin-clave', 'detalle', 'tablas']) assert.equal(texto.includes(fuga), false, fuga)
 })
+
+test('GET /catalogos: público y con las mismas listas que validan los controladores', async () => {
+  const { CATEGORIAS } = await import('../utils/inventario.validation.js')
+  const { CARRERAS, ALMACENES } = await import('../utils/usuarios.validation.js')
+  const res = await fetch(`${base}/catalogos`)
+  assert.equal(res.status, 200)
+  const datos = await res.json()
+  assert.deepEqual(Object.keys(datos).sort(), ['almacenes', 'carreras', 'categorias', 'ciclos', 'cursos', 'motivosRechazo', 'recojo'])
+  assert.deepEqual(datos.categorias.map((c) => c.id), CATEGORIAS)
+  assert.ok(datos.categorias.every((c) => c.nombre && c.etiqueta))
+  assert.deepEqual(datos.carreras, CARRERAS)
+  assert.deepEqual(datos.almacenes, ALMACENES)
+  assert.ok(datos.cursos.length > 0 && datos.motivosRechazo.includes('Otro'))
+  assert.ok(datos.recojo.lugar && datos.recojo.horario)
+})

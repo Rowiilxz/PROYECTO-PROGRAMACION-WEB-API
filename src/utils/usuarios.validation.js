@@ -1,11 +1,11 @@
+import { CARRERAS, CICLOS, ALMACENES } from '../data/catalogos.js'
+
 // HU1: reglas de cuenta alineadas con RegisterPage, RegistroEncargado, Cuenta, CuentaEncargado y Recuperar del front.
 export class ErrorUsuario extends Error {
   constructor(status, message, errores = {}) { super(message); this.status = status; this.errores = errores }
 }
 
-export const CARRERAS = ['Ingeniería Civil', 'Ingeniería Electrónica', 'Ingeniería Industrial', 'Ingeniería de Sistemas']
-export const CICLOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-export const ALMACENES = ['Almacén H-102', 'Almacén N-005', 'Laboratorio de Electrónica H-210']
+export { CARRERAS, CICLOS, ALMACENES }
 // El profesor no tiene pantalla de registro en el front, pero el API ya lo admitía: se conserva con correo del personal.
 export const DOMINIOS = { estudiante: 'aloe.ulima.edu.pe', encargado: 'ulima.edu.pe', profesor: 'ulima.edu.pe' }
 // Datos propios de cada rol (además de nombres, apellidos y correo).
