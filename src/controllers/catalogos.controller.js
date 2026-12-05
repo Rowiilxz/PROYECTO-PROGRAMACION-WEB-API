@@ -1,4 +1,4 @@
-import { CATEGORIAS, CARRERAS, CICLOS, ALMACENES, CURSOS, MOTIVOS_RECHAZO, RECOJO } from '../data/catalogos.js'
+import { CATEGORIAS, CARRERAS, CICLOS, ALMACENES, UBICACIONES, CURSOS, MOTIVOS_RECHAZO, RECOJO } from '../data/catalogos.js'
 
 // GET /catalogos: listas que usan los formularios y filtros del front.
 const findAll = (req, resp) => {
@@ -7,6 +7,7 @@ const findAll = (req, resp) => {
     carreras: CARRERAS,
     ciclos: CICLOS,
     almacenes: ALMACENES,
+    ubicaciones: UBICACIONES,
     cursos: CURSOS,
     motivosRechazo: MOTIVOS_RECHAZO,
     recojo: RECOJO

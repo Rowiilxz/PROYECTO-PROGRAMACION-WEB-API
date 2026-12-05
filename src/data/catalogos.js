@@ -16,6 +16,15 @@ export const CICLOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
 export const ALMACENES = ['Almacén H-102', 'Almacén N-005', 'Laboratorio de Electrónica H-210']
 
+// Ubicaciones posibles de una unidad física (registro de unidades, HU-2)
+export const UBICACIONES = [
+  'Almacén H-102',
+  'Almacén H-102 · anaquel 3',
+  'Almacén N-005',
+  'Lab. Electrónica H-210',
+  'Servicio técnico externo'
+]
+
 export const CURSOS = [
   'IN324 Laboratorio de Circuitos Electrónicos · Ing. Elena Rivas',
   'IN251 Sistemas Digitales · Ing. Marco Paredes',
